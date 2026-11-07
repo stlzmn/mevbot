@@ -1,4 +1,4 @@
-use crate::slot0::Slot0Storage;
+use crate::{slot0::Slot0Storage, token::Token};
 use alloy::{
     network::Network,
     primitives::{Address, U256},
@@ -23,17 +23,20 @@ pub fn format_price(sqrt_price_x96: U256, d0: u8, d1: u8) -> f64 {
 
 pub async fn fetch_ang_log_price<P: Provider<N>, N: Network>(
     p: &P,
-    address: Address,
+    pool_address: Address,
+    token0: &Token,
+    token1: &Token,
     slot: U256,
 ) -> eyre::Result<()> {
-    let storage = p.get_storage_at(address, slot).await?;
+    let storage = p.get_storage_at(pool_address, slot).await?;
     let storage: Slot0Storage = storage.into();
-    let price = format_price(storage.sqrt_price_x96, 6, 18);
+    let price = format_price(storage.sqrt_price_x96, token0.decimals, token1.decimals);
     tracing::info!(
-        "[{}] :: 1 USDC = {} WETH ||| 1 WETH = {} USDC",
+        "[{}] :: 1 USDC = {} WETH ||| 1 WETH = {} USDC - [POOL: {}]",
         chrono::Utc::now().format("%Y-%m-%d %H:%M:%S"),
         price,
-        1_f64 / price
+        1_f64 / price,
+        pool_address,
     );
     Ok(())
 }
