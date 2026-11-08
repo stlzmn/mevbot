@@ -5,9 +5,11 @@ edition = "2024"
 
 [dependencies]
 alloy = { version = "2.5.0", features = ["full", "provider-http", "signer-local", "node-bindings"] }
+anvil = "0.3.2"
 chrono = "0.4.45"
 csv = "1.4.0"
 eyre = "0.6.14"
+futures = "0.3.34"
 serde = { version = "1.0.229", features = ["derive"] }
 tokio = { version = "1.54.1", features = ["full"] }
 tracing = "0.1.44"

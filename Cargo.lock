@@ -867,6 +867,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "anvil"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5e29d3ca6c44fd6bc23219f6441303e329ee44580d3cee160df9c5d205e8fc83"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
 name = "ar_archive_writer"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2930,9 +2939,11 @@ name = "mev_bot"
 version = "0.1.0"
 dependencies = [
  "alloy",
+ "anvil",
  "chrono",
  "csv",
  "eyre",
+ "futures",
  "serde",
  "tokio",
  "tracing",
