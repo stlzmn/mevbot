@@ -1,0 +1,15 @@
+[rpc]
+ws_url = "wss://ethereum-rpc.publicnode.com"
+request_timeout_ms = 200
+
+[strategy]
+min_profit_wei = 10000000000000000
+max_hops = 3
+
+[feed]
+url = "https://api.geckoterminal.com/api/v2/networks"
+dest = "data/networks.csv"
+interval_ms = 3000
+
+[pools]
+dest = "data/pools.csv"

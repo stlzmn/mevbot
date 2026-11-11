@@ -6,11 +6,16 @@ edition = "2024"
 [dependencies]
 alloy = { version = "2.5.0", features = ["full", "provider-http", "signer-local", "node-bindings"] }
 anvil = "0.3.2"
+async-trait = "0.1.92"
 chrono = "0.4.45"
 csv = "1.4.0"
 eyre = "0.6.14"
 futures = "0.3.34"
+reqwest = "0.13.5"
 serde = { version = "1.0.229", features = ["derive"] }
+thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["full"] }
+toml = "1.2.1"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+url = "2.5.8"

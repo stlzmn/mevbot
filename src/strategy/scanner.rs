@@ -1,3 +1,4 @@
+use crate::u256_to_f64;
 use alloy::{
     network::Network,
     primitives::{U256, keccak256},
@@ -8,38 +9,31 @@ use alloy::{
 use futures::StreamExt;
 use std::sync::Arc;
 
-fn u256_to_f64(price: U256) -> f64 {
-    let limbs = price.as_limbs();
-
-    (limbs[0] as f64)
-        + (limbs[1] as f64) * 2_f64.powi(64)
-        + (limbs[2] as f64) * 2_f64.powi(128)
-        + (limbs[3] as f64) * 2_f64.powi(192)
-}
-
 pub struct TransactionScanner {
     filter: Filter,
 }
 
-impl TransactionScanner {
-    pub fn default() -> Self {
+impl Default for TransactionScanner {
+    fn default() -> Self {
         let signature = keccak256("Transfer(address,address,uint256)".as_bytes());
         Self {
             filter: Filter::new().event_signature(signature),
         }
     }
+}
 
+sol! {
+    #[sol(rpc)]
+    interface IERC20Metadata {
+        function symbol() external view returns (string);
+        function decimals() external view returns (uint8);
+    }
+}
+impl TransactionScanner {
     pub async fn scan<P: Provider<N>, N: Network>(&self, provider: Arc<P>) {
         let Ok(subscription) = provider.subscribe_logs(&self.filter).await else {
             return;
         };
-        sol! {
-            #[sol(rpc)]
-            interface IERC20Metadata {
-                function symbol() external view returns (string);
-                function decimals() external view returns (uint8);
-            }
-        }
         let mut stream = subscription.into_stream();
         while let Some(pending) = stream.next().await {
             let hex_a = pending.inner.data.data;
@@ -54,13 +48,8 @@ impl TransactionScanner {
                     continue;
                 };
                 let price_f64 = u256_to_f64(price) / decimals as f64;
-                tracing::info!("[Tx Scanner] : {price_f64} of {} transferred.", symbol);
+                tracing::info!("{price_f64} of {} transferred.", symbol);
             }
         }
     }
 }
-//
-// let subscription = provider
-//     .subscribe_logs(&Filter::new().event_signature(signature))
-//     .await?;
-// let mut stream = subscription.into_stream();
