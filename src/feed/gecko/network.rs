@@ -1,17 +1,16 @@
-use std::time::Duration;
-
 use crate::gecko::dto::GeckoNetworks;
 use crate::{Client, FeedConfig, FeedError, IndexConfig, Indexer, RawResponse};
+use std::sync::Arc;
 
 const PATH: &str = "networks";
 
 pub struct GeckoNetworksIndexer<C: Client> {
     config: FeedConfig,
-    client: C,
+    client: Arc<C>,
 }
 
 impl<C: Client> GeckoNetworksIndexer<C> {
-    pub fn new(config: FeedConfig, client: C) -> Self {
+    pub fn new(config: FeedConfig, client: Arc<C>) -> Self {
         Self { config, client }
     }
 }

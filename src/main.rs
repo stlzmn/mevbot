@@ -11,9 +11,11 @@ async fn main() -> eyre::Result<()> {
     let ws = WsConnect::new(config.rpc.ws_url);
     let provider = Arc::new(ProviderBuilder::new().connect_ws(ws).await?);
 
-    let network_indexer = GeckoNetworksIndexer::new(config.indexer.network, HttpClient::default());
-    let dex_indexer = GeckoDexIndexer::new(config.indexer.dexes, HttpClient::default());
-    let pool_indexer = GeckoPoolIndexer::new(config.indexer.pools, HttpClient::default());
+    let http_client = Arc::new(HttpClient::default());
+    let network_indexer =
+        GeckoNetworksIndexer::new(config.indexer.network, Arc::clone(&http_client));
+    let dex_indexer = GeckoDexIndexer::new(config.indexer.dexes, Arc::clone(&http_client));
+    let pool_indexer = GeckoPoolIndexer::new(config.indexer.pools, Arc::clone(&http_client));
     let _ = tokio::join!(
         network_indexer.index(),
         dex_indexer.index(),

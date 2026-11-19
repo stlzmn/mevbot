@@ -26,11 +26,9 @@ pub struct GeckoPoolAttrib {
     quote_token_price_native_currency: f64,
     base_token_price_quote_token: f64,
     quote_token_price_base_token: f64,
-    address: String,
-    // address: Address,
+    address: Address,
     name: String,
-    // pool_created_at: DateTime<Utc>,
-    pool_created_at: String,
+    pool_created_at: DateTime<Utc>,
     fdv_usd: f64,
     market_cap_usd: f64,
 }

@@ -1,13 +1,12 @@
-use std::time::Duration;
-
 use crate::gecko::GeckoDexes;
 use crate::{Client, FeedConfig, FeedError, IndexConfig, Indexer, RawResponse};
+use std::sync::Arc;
 
 const PATH: &[&str] = &["networks", "eth", "dexes"];
 
 pub struct GeckoDexIndexer<C: Client> {
     config: FeedConfig,
-    client: C,
+    client: Arc<C>,
 }
 
 impl<C: Client> IndexConfig for GeckoDexIndexer<C> {
@@ -17,7 +16,7 @@ impl<C: Client> IndexConfig for GeckoDexIndexer<C> {
 }
 
 impl<C: Client> GeckoDexIndexer<C> {
-    pub fn new(config: FeedConfig, client: C) -> Self {
+    pub fn new(config: FeedConfig, client: Arc<C>) -> Self {
         Self { config, client }
     }
 }
