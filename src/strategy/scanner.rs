@@ -9,6 +9,14 @@ use alloy::{
 use futures::StreamExt;
 use std::sync::Arc;
 
+sol! {
+    #[sol(rpc)]
+    interface IERC20Metadata {
+        function symbol() external view returns (string);
+        function decimals() external view returns (uint8);
+    }
+}
+
 pub struct TransactionScanner {
     filter: Filter,
 }
@@ -22,13 +30,6 @@ impl Default for TransactionScanner {
     }
 }
 
-sol! {
-    #[sol(rpc)]
-    interface IERC20Metadata {
-        function symbol() external view returns (string);
-        function decimals() external view returns (uint8);
-    }
-}
 impl TransactionScanner {
     pub async fn scan<P: Provider<N>, N: Network>(&self, provider: Arc<P>) {
         let Ok(subscription) = provider.subscribe_logs(&self.filter).await else {

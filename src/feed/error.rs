@@ -19,7 +19,13 @@ pub enum FeedError {
         source: std::io::Error,
     },
     #[error("failed to index data to file")]
-    IndexSave,
-    #[error("failed to parse feed data")]
-    FeedDataParse,
+    IndexSave(#[from] tokio::io::Error),
+    #[error("failed to index data to file")]
+    DeserializeError,
+    #[error("parse: {0}")]
+    FeedDataParse(#[from] serde_json::Error),
+    #[error("failed to send price pair update")]
+    PricePairUpdate { swap0: Address, swap1: Address },
+    #[error("failed to fetch swaps slot")]
+    SwapsSlots,
 }

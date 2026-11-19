@@ -1,10 +1,10 @@
 mod client;
 mod config;
 mod error;
+pub mod gecko;
 mod http;
 mod index;
-mod offchain;
-mod onchain;
+mod price;
 
 use alloy::primitives::U256;
 pub use client::*;
@@ -12,8 +12,7 @@ pub use config::*;
 pub use error::*;
 pub use http::*;
 pub use index::*;
-pub use offchain::*;
-pub use onchain::*;
+pub use price::*;
 
 #[async_trait::async_trait]
 pub trait PriceSource: Send + Sync {

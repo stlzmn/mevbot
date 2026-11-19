@@ -6,10 +6,17 @@ request_timeout_ms = 200
 min_profit_wei = 10000000000000000
 max_hops = 3
 
-[feed]
-url = "https://api.geckoterminal.com/api/v2/networks"
-dest = "data/networks.csv"
-interval_ms = 3000
+[indexer.network]
+url = "https://api.geckoterminal.com/api/v2"
+destination = "data/networks.json"
+interval_ms = 100000
 
-[pools]
-dest = "data/pools.csv"
+[indexer.dexes]
+url = "https://api.geckoterminal.com/api/v2"
+destination = "data/dexes.json"
+interval_ms = 100000
+
+[indexer.pools]
+url = "https://api.geckoterminal.com/api/v2"
+destination = "data/pools.json"
+interval_ms = 100000

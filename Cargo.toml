@@ -7,12 +7,13 @@ edition = "2024"
 alloy = { version = "2.5.0", features = ["full", "provider-http", "signer-local", "node-bindings"] }
 anvil = "0.3.2"
 async-trait = "0.1.92"
-chrono = "0.4.45"
+chrono = { version = "0.4.45", features = ["serde"] }
 csv = "1.4.0"
 eyre = "0.6.14"
 futures = "0.3.34"
 reqwest = "0.13.5"
 serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["full"] }
 toml = "1.2.1"
