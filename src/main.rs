@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use alloy::providers::{ProviderBuilder, WsConnect};
 use mev_bot::AppConfig;
 use mev_bot::gecko::GeckoIndexer;
@@ -14,12 +12,15 @@ async fn main() -> eyre::Result<()> {
     //
     // let http_client = Arc::new(HttpClient::default());
     let mut gecko_indexer = GeckoIndexer::new(config.indexer);
-    let rx = gecko_indexer.subscribe();
+    let mut rx = gecko_indexer.subscribe();
 
     let state_reader = async move {
         loop {
-            println!("State has changed: {:?}", *rx.borrow());
-            tokio::time::sleep(Duration::from_secs(3)).await;
+            if rx.changed().await.is_err() {
+                tracing::error!("Channel closed (most probably).");
+                return;
+            }
+            println!("{:#?}", *rx.borrow());
         }
     };
 

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use alloy::primitives::Address;
 
-use crate::gecko::PoolRegistryState;
+use crate::gecko::PoolRegistry;
 
 #[derive(Debug, thiserror::Error)]
 pub enum FeedError {
@@ -31,5 +31,5 @@ pub enum FeedError {
     #[error("failed to fetch swaps slot")]
     SwapsSlots,
     #[error("failed to update pool registry: {0}")]
-    PoolStateUpdate(#[from] tokio::sync::watch::error::SendError<PoolRegistryState>),
+    PoolStateUpdate(#[from] tokio::sync::watch::error::SendError<PoolRegistry>),
 }

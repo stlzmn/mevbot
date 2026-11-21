@@ -2,33 +2,44 @@ use std::{collections::HashMap, time::Duration};
 
 use crate::{
     Client, FeedError, HttpClient, HttpRequest, IndexerConfig,
-    gecko::{
-        DexId, GeckoDexes, GeckoNetworks, GeckoPools, NetworkId, PoolRegistry, PoolRegistryState,
-    },
+    gecko::{GeckoDexes, GeckoNetworks, GeckoPools},
 };
 
-use tokio::sync::watch::Receiver;
+use alloy::primitives::Address;
+use tokio::sync::watch::{self, Receiver, Sender};
 use tokio::time::interval;
+
+#[derive(Debug, Clone, Eq, PartialEq, Hash)]
+pub struct NetworkId(String);
+
+#[derive(Debug, Clone, Eq, PartialEq, Hash)]
+pub struct DexId(String);
+
+pub type PoolRegistryKey = (NetworkId, DexId);
+pub type PoolRegistry = HashMap<PoolRegistryKey, Vec<Address>>;
 
 pub struct GeckoIndexer {
     config: IndexerConfig,
     client: HttpClient,
-    pool_registry: PoolRegistry,
+    tx: Sender<PoolRegistry>,
+    rx: Receiver<PoolRegistry>,
 }
 
 impl GeckoIndexer {
     pub fn new(config: IndexerConfig) -> Self {
         let client = HttpClient::default();
-        let pool_registry = PoolRegistry::default();
+        let pool_registry = HashMap::new();
+        let (tx, rx) = watch::channel(pool_registry);
         Self {
             config,
             client,
-            pool_registry,
+            tx,
+            rx,
         }
     }
 
-    pub fn subscribe(&self) -> Receiver<PoolRegistryState> {
-        self.pool_registry.subscribe()
+    pub fn subscribe(&self) -> Receiver<PoolRegistry> {
+        self.tx.subscribe()
     }
 
     pub async fn build_state(&mut self) -> Result<(), FeedError> {
@@ -65,14 +76,14 @@ impl GeckoIndexer {
                     .await
                     .and_then(GeckoPools::try_from)?;
 
-                let mut registry = HashMap::new();
                 for pool in pools {
-                    let addrs = registry
-                        .entry((NetworkId(network.id.clone()), DexId(dex.id.clone())))
-                        .or_insert(Vec::new());
-                    addrs.push(pool.attributes.address);
+                    self.tx.send_modify(|state| {
+                        let addrs = state
+                            .entry((NetworkId(network.id.clone()), DexId(dex.id.clone())))
+                            .or_insert(Vec::new());
+                        addrs.push(pool.attributes.address);
+                    });
                 }
-                self.pool_registry.update(registry)?;
                 tracing::info!("Waiting 15 secs for next pool batch");
             }
         }
