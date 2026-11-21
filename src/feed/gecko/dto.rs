@@ -1,8 +1,9 @@
 use alloy::primitives::Address;
 use chrono::{DateTime, Utc};
 use core::fmt;
+use futures::stream::Iter;
 
-use crate::{FeedError, RawResponse};
+use crate::{FeedError, HttpResponse};
 use serde::{self, Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -10,33 +11,41 @@ pub struct GeckoPools {
     data: Vec<GeckoPoolInfo>,
 }
 
+impl IntoIterator for GeckoPools {
+    type Item = GeckoPoolInfo;
+    type IntoIter = std::vec::IntoIter<Self::Item>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.data.into_iter()
+    }
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct GeckoPoolInfo {
-    id: String,
+    pub id: String,
     #[serde(rename = "type")]
-    n_type: String,
-    attributes: GeckoPoolAttrib,
+    pub n_type: String,
+    pub attributes: GeckoPoolAttrib,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct GeckoPoolAttrib {
-    base_token_price_usd: f64,
-    base_token_price_native_currency: f64,
-    quote_token_price_usd: f64,
-    quote_token_price_native_currency: f64,
-    base_token_price_quote_token: f64,
-    quote_token_price_base_token: f64,
-    address: Address,
-    name: String,
-    pool_created_at: DateTime<Utc>,
-    fdv_usd: f64,
-    market_cap_usd: f64,
+    // base_token_price_usd: f64,
+    // base_token_price_native_currency: f64,
+    // quote_token_price_usd: f64,
+    // quote_token_price_native_currency: f64,
+    // base_token_price_quote_token: f64,
+    // quote_token_price_base_token: f64,
+    pub address: Address,
+    // name: String,
+    // pool_created_at: DateTime<Utc>,
+    // fdv_usd: f64,
+    // market_cap_usd: f64,
 }
 
-impl TryFrom<RawResponse> for GeckoPools {
+impl TryFrom<HttpResponse> for GeckoPools {
     type Error = FeedError;
-    fn try_from(value: RawResponse) -> Result<Self, Self::Error> {
-        let parsed = serde_json::from_slice(&value.body)?;
+    fn try_from(value: HttpResponse) -> Result<Self, Self::Error> {
+        let parsed = serde_json::from_slice(&value.0)?;
         Ok(parsed)
     }
 }
@@ -51,12 +60,20 @@ pub struct GeckoDexes {
     data: Vec<GeckoDexInfo>,
 }
 
+impl IntoIterator for GeckoDexes {
+    type Item = GeckoDexInfo;
+    type IntoIter = std::vec::IntoIter<GeckoDexInfo>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.data.into_iter()
+    }
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct GeckoDexInfo {
-    id: String,
+    pub id: String,
     #[serde(rename = "type")]
-    n_type: String,
-    attributes: GeckoDexAttrib,
+    pub n_type: String,
+    pub attributes: GeckoDexAttrib,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -64,10 +81,10 @@ pub struct GeckoDexAttrib {
     name: String,
 }
 
-impl TryFrom<RawResponse> for GeckoDexes {
+impl TryFrom<HttpResponse> for GeckoDexes {
     type Error = FeedError;
-    fn try_from(value: RawResponse) -> Result<Self, Self::Error> {
-        let parsed = serde_json::from_slice(&value.body)?;
+    fn try_from(value: HttpResponse) -> Result<Self, Self::Error> {
+        let parsed = serde_json::from_slice(&value.0)?;
         Ok(parsed)
     }
 }
@@ -82,24 +99,32 @@ pub struct GeckoNetworks {
     data: Vec<GeckoNetworkInfo>,
 }
 
+impl IntoIterator for GeckoNetworks {
+    type Item = GeckoNetworkInfo;
+    type IntoIter = std::vec::IntoIter<GeckoNetworkInfo>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.data.into_iter()
+    }
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct GeckoNetworkInfo {
-    id: String,
+    pub id: String,
     #[serde(rename = "type")]
-    n_type: String,
-    attributes: GeckoNetworkAttribs,
+    pub n_type: String,
+    pub attributes: GeckoNetworkAttribs,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct GeckoNetworkAttribs {
-    name: String,
-    coingecko_asset_platform_id: Option<String>,
+    pub name: String,
+    pub coingecko_asset_platform_id: Option<String>,
 }
 
-impl TryFrom<RawResponse> for GeckoNetworks {
+impl TryFrom<HttpResponse> for GeckoNetworks {
     type Error = FeedError;
-    fn try_from(value: RawResponse) -> Result<Self, Self::Error> {
-        let parsed = serde_json::from_slice(&value.body)?;
+    fn try_from(value: HttpResponse) -> Result<Self, Self::Error> {
+        let parsed = serde_json::from_slice(&value.0)?;
         Ok(parsed)
     }
 }

@@ -9,14 +9,14 @@ max_hops = 3
 [indexer.network]
 url = "https://api.geckoterminal.com/api/v2"
 destination = "data/networks.json"
-interval_ms = 100000
+interval_ms = 15000
 
 [indexer.dexes]
 url = "https://api.geckoterminal.com/api/v2"
 destination = "data/dexes.json"
-interval_ms = 100000
+interval_ms = 15000
 
 [indexer.pools]
 url = "https://api.geckoterminal.com/api/v2"
 destination = "data/pools.json"
-interval_ms = 100000
+interval_ms = 15000

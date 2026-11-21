@@ -1,12 +1,12 @@
-use alloy::rlp::bytes;
 use url::Url;
 
-use crate::FeedError;
+use crate::{FeedError, HttpClient};
 
 pub trait Client {
-    fn request(&self, url: &Url) -> impl Future<Output = Result<RawResponse, FeedError>> + Send;
-}
-
-pub struct RawResponse {
-    pub body: bytes::Bytes,
+    type Request;
+    type Response;
+    fn request(
+        &self,
+        request: Self::Request,
+    ) -> impl Future<Output = Result<Self::Response, FeedError>> + Send;
 }

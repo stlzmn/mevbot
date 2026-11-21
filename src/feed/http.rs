@@ -1,7 +1,8 @@
+use alloy::rlp::bytes;
 use url::Url;
 
+use crate::Client;
 use crate::FeedError;
-use crate::{Client, RawResponse};
 
 pub struct HttpClient {
     client: reqwest::Client,
@@ -15,16 +16,21 @@ impl Default for HttpClient {
     }
 }
 
+pub struct HttpResponse(pub bytes::Bytes);
+pub struct HttpRequest(pub Url);
+
 impl Client for HttpClient {
-    async fn request(&self, url: &Url) -> Result<RawResponse, FeedError> {
+    type Request = HttpRequest;
+    type Response = HttpResponse;
+    async fn request(&self, request: HttpRequest) -> Result<Self::Response, FeedError> {
         let resp = self
             .client
-            .get(url.clone())
+            .get(request.0)
             .send()
             .await?
             .error_for_status()?;
         let body = resp.bytes().await?;
 
-        Ok(RawResponse { body })
+        Ok(HttpResponse(body))
     }
 }

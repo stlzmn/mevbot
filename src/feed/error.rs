@@ -2,6 +2,8 @@ use std::path::PathBuf;
 
 use alloy::primitives::Address;
 
+use crate::gecko::PoolRegistryState;
+
 #[derive(Debug, thiserror::Error)]
 pub enum FeedError {
     #[error("websocket closed")]
@@ -28,4 +30,6 @@ pub enum FeedError {
     PricePairUpdate { swap0: Address, swap1: Address },
     #[error("failed to fetch swaps slot")]
     SwapsSlots,
+    #[error("failed to update pool registry: {0}")]
+    PoolStateUpdate(#[from] tokio::sync::watch::error::SendError<PoolRegistryState>),
 }

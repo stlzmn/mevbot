@@ -1,29 +1,29 @@
+use std::time::Duration;
+
 use alloy::providers::{ProviderBuilder, WsConnect};
-use mev_bot::gecko::{GeckoDexIndexer, GeckoNetworksIndexer, GeckoPoolIndexer};
-use mev_bot::{AppConfig, HttpClient, Indexer};
-use std::sync::Arc;
+use mev_bot::AppConfig;
+use mev_bot::gecko::GeckoIndexer;
 
 #[tokio::main]
 async fn main() -> eyre::Result<()> {
-    tracing_subscriber::fmt().with_env_filter("info").init();
+    tracing_subscriber::fmt().init();
     let config = AppConfig::load("config/default.toml")?;
 
-    let ws = WsConnect::new(config.rpc.ws_url);
-    let provider = Arc::new(ProviderBuilder::new().connect_ws(ws).await?);
+    // let ws = WsConnect::new(config.rpc.ws_url);
+    // let provider = Arc::new(ProviderBuilder::new().connect_ws(ws).await?);
+    //
+    // let http_client = Arc::new(HttpClient::default());
+    let mut gecko_indexer = GeckoIndexer::new(config.indexer);
+    let rx = gecko_indexer.subscribe();
 
-    let http_client = Arc::new(HttpClient::default());
-    let network_indexer =
-        GeckoNetworksIndexer::new(config.indexer.network, Arc::clone(&http_client));
-    let dex_indexer = GeckoDexIndexer::new(config.indexer.dexes, Arc::clone(&http_client));
-    let pool_indexer = GeckoPoolIndexer::new(config.indexer.pools, Arc::clone(&http_client));
-    let _ = tokio::join!(
-        network_indexer.index(),
-        dex_indexer.index(),
-        pool_indexer.index()
-    );
+    let state_reader = async move {
+        loop {
+            println!("State has changed: {:?}", *rx.borrow());
+            tokio::time::sleep(Duration::from_secs(3)).await;
+        }
+    };
 
-    // let searcher: Searcher<_, Ethereum, AaveWeth> =
-    //     Searcher::new(Arc::clone(&provider), Arc::clone(&known_swap_pairs));
+    let _ = tokio::join!(gecko_indexer.build_state(), state_reader);
 
     Ok(())
 }

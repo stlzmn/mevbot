@@ -1,61 +1,54 @@
-use std::time::Duration;
+use std::{path::Path, process::Output, time::Duration};
 
 use serde::Serialize;
+use url::Url;
 
-use crate::{FeedConfig, FeedError, RawResponse, config, feed};
+use crate::{Client, FeedConfig, FeedError};
 
 pub trait IndexConfig {
     fn config(&self) -> &FeedConfig;
 }
 
-pub trait Indexer: IndexConfig {
-    type IndexedData: ToString + Serialize;
-    fn fetch(&self) -> impl Future<Output = Result<RawResponse, FeedError>>;
-    fn save(&self, data: Self::IndexedData) -> impl Future<Output = Result<(), FeedError>> {
-        async move {
-            let json = serde_json::to_vec_pretty(&data)?;
-            tokio::fs::write(self.config().destination(), json).await?;
-            Ok(())
-        }
-    }
-    fn index(&self) -> impl Future<Output = Result<(), FeedError>>
-    where
-        Self::IndexedData: TryFrom<feed::client::RawResponse>,
-    {
-        async move {
-            let mut interval =
-                tokio::time::interval(Duration::from_millis(self.config().interval_ms));
-            loop {
-                interval.tick().await;
-                let response: Self::IndexedData = self
-                    .fetch()
-                    .await?
-                    .try_into()
-                    .map_err(|_| FeedError::DeserializeError)?;
-                self.save(response).await?;
-                tracing::info!("Reindexed ...");
-            }
-        }
+fn save<T: Serialize>(what: T, destination: &Path) -> impl Future<Output = Result<(), FeedError>> {
+    async move {
+        let json = serde_json::to_vec_pretty(&what)?;
+        tokio::fs::write(destination, json).await?;
+        Ok(())
     }
 }
-// async fn fetch(&self) -> Result<RawResponse, FeedError> {
-//     let mut url = self.config.url().clone();
-//     url.path_segments_mut().expect("http url").extend(PATH);
-//     self.client.request(&url).await
-// }
+
+// pub struct GeckoIndexer {}
 //
-// async fn save(&self, data: Self::IndexedData) -> Result<(), FeedError> {
-//     let json = serde_json::to_vec_pretty(&data)?;
-//     tokio::fs::write(self.config.dex_dest(), json).await?;
-//     Ok(())
+// impl Indexer for GeckoIndexer {
+//     fn index(&self) -> impl Future<Output = Result<(), FeedError>> {}
 // }
+
+// pub trait IndexingContext
 //
-// async fn index(&self) -> Result<(), FeedError> {
-//     let mut interval = tokio::time::interval(Duration::from_millis(self.config.interval_ms()));
-//     loop {
-//         interval.tick().await;
-//         let reponse: Self::IndexedData = self.fetch().await?.try_into()?;
-//         self.save(reponse).await?;
-//         tracing::info!("Reindexed Gecko Dex list.")
+// pub trait Indexer<Ctx: IndexingContext>: IndexConfig {
+//     type IndexedData: ToString + Serialize;
+//     // fn fetch(&self, ctx: &Ctx) -> impl Future<Output = Result<C::Response, FeedError>> {
+//     //     async move { ctx.client().request(ctx.url()).await }
+//     // }
+//     fn index(&self) -> impl Future<Output = Result<(), FeedError>>
+//     where
+//         Self::IndexedData: TryFrom<C::Response>,
+//     {
+//         async move {
+//             let mut interval =
+//                 tokio::time::interval(Duration::from_millis(self.config().interval_ms));
+//             loop {
+//                 interval.tick().await;
+//                 let response: Self::IndexedData = self
+//                     .fetch(ctx)
+//                     .await?
+//                     .try_into()
+//                     .map_err(|_| FeedError::DeserializeError)?;
+//
+//                 saver.save(response, self.config().destination()).await?;
+//                 tracing::info!("Reindexed ...");
+//             }
+//         }
 //     }
 // }
+//
