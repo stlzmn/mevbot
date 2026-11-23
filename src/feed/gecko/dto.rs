@@ -3,7 +3,7 @@ use chrono::{DateTime, Utc};
 use core::fmt;
 use futures::stream::Iter;
 
-use crate::{FeedError, HttpResponse};
+use crate::{FeedError, HttpResponse, Token};
 use serde::{self, Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -33,13 +33,26 @@ pub struct GeckoPoolAttrib {
     // base_token_price_native_currency: f64,
     // quote_token_price_usd: f64,
     // quote_token_price_native_currency: f64,
-    // base_token_price_quote_token: f64,
-    // quote_token_price_base_token: f64,
     pub address: Address,
-    // name: String,
+    pub relationships: TokenRelationships,
     // pool_created_at: DateTime<Utc>,
     // fdv_usd: f64,
     // market_cap_usd: f64,
+}
+#[derive(Deserialize, Serialize, Debug)]
+pub struct TokenRelationships {
+    pub base_token: TokenData,
+    pub quote_token: TokenData,
+}
+
+#[derive(Deserialize, Serialize, Debug)]
+pub struct TokenData {
+    pub data: GeckoToken,
+}
+
+#[derive(Deserialize, Debug, Serialize)]
+pub struct GeckoToken {
+    pub id: String,
 }
 
 impl TryFrom<HttpResponse> for GeckoPools {

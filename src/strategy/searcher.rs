@@ -3,21 +3,25 @@ use futures::future::join_all;
 use std::marker::PhantomData;
 use std::sync::Arc;
 use tokio::sync::RwLock;
+use tokio::sync::watch::Receiver;
 
-use crate::{AaveWeth, FeedError, PricePair, SwapPairInfo};
+use crate::{AaveWeth, FeedError, PricePair, SwapPairInfo, gecko::PoolRegistry};
 
-pub struct Searcher<P, N, Pair> {
-    provider: Arc<P>,
-    swaps: Arc<RwLock<Vec<SwapPairInfo>>>,
-    _n: PhantomData<(N, Pair)>,
+pub struct Searcher {
+    pub pool_registry: Receiver<PoolRegistry>,
 }
 
-impl<P, N, Pair> Searcher<P, N, Pair> {
-    pub fn new(provider: Arc<P>, swaps: Arc<RwLock<Vec<SwapPairInfo>>>) -> Self {
-        Self {
-            provider,
-            swaps,
-            _n: PhantomData,
+impl Searcher {
+    pub fn new(pool_registry: Receiver<PoolRegistry>) -> Self {
+        Self { pool_registry }
+    }
+
+    pub async fn pools(&mut self) {
+        loop {
+            let _ = self.pool_registry.changed().await;
+            for row in self.pool_registry.borrow().iter() {
+                println!("{:#?}", row);
+            }
         }
     }
 }
@@ -36,22 +40,4 @@ where
         .await?;
 
     Ok(price1.wrapping_sub(price0))
-}
-
-impl<P, N, Pair> Searcher<P, N, Pair>
-where
-    P: Provider<N>,
-    N: Network,
-    Pair: PricePair,
-{
-    pub async fn run(&mut self) -> Result<(), FeedError> {
-        let swaps_snap = self.swaps.read().await;
-        let tasks = swaps_snap
-            .iter()
-            .map(|pair| fetch_price_diff(&self.provider, pair));
-        let res = join_all(tasks).await;
-        tracing::info!(diff = ?res);
-
-        Ok(())
-    }
 }
