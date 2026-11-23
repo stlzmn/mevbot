@@ -13,7 +13,8 @@ async fn main() -> eyre::Result<()> {
     // let http_client = Arc::new(HttpClient::default());
     let mut gecko_indexer = GeckoIndexer::new(config.indexer);
     let mut gecko_searcher = Searcher::new(gecko_indexer.subscribe());
-    let _ = tokio::join!(gecko_indexer.build_state());
+    let res = tokio::try_join!(gecko_indexer.build_state(), gecko_searcher.pools());
+    println!("{:?}", res);
 
     Ok(())
 }

@@ -16,13 +16,14 @@ impl Searcher {
         Self { pool_registry }
     }
 
-    pub async fn pools(&mut self) {
-        loop {
-            let _ = self.pool_registry.changed().await;
-            for row in self.pool_registry.borrow().iter() {
-                println!("{:#?}", row);
-            }
+    pub async fn pools(&mut self) -> Result<(), FeedError> {
+        // loop {
+        let _ = self.pool_registry.changed().await;
+        for row in self.pool_registry.borrow().values() {
+            println!("{:#?}", row);
         }
+        // }
+        Ok(())
     }
 }
 

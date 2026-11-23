@@ -70,24 +70,27 @@ impl GeckoIndexer {
         url.set_path("api/v2/networks");
         let mut interval = interval(Duration::from_millis(self.config.network.interval_ms));
 
-        self.caching_task().await;
+        // self.caching_task().await;
 
         let networks = self
             .client
             .request(HttpRequest(url))
             .await
             .and_then(GeckoNetworks::try_from)?;
-        println!("{networks:#?}");
 
         for network in networks {
             let mut url = self.config.network.url().clone();
             url.set_path(format!("api/v2/networks/{}/dexes", network.id).as_str());
 
-            let dexes = self
+            let Ok(dexes) = self
                 .client
                 .request(HttpRequest(url))
                 .await
-                .and_then(GeckoDexes::try_from)?;
+                .and_then(GeckoDexes::try_from)
+            else {
+                tracing::info!("Shitty dex value, continue;");
+                continue;
+            };
 
             for dex in dexes {
                 let mut url = self.config.network.url().clone();
@@ -95,24 +98,31 @@ impl GeckoIndexer {
                     format!("api/v2/networks/{}/dexes/{}/pools", network.id, dex.id).as_str(),
                 );
 
+                println!("{dex:#?}");
+
                 interval.tick().await;
-                let pools = self
+                let Ok(pools) = self
                     .client
                     .request(HttpRequest(url))
                     .await
-                    .and_then(GeckoPools::try_from)?;
+                    .and_then(GeckoPools::try_from)
+                else {
+                    tracing::info!("Shitty pool value, continue;");
+                    continue;
+                };
 
                 for pool in pools {
-                    self.tx.send_modify(|state| {
-                        let t0 = pool.attributes.relationships.base_token.data.id;
-                        let t1 = pool.attributes.relationships.quote_token.data.id;
-                        if let Some(pair_token) = super::utils::pair_addrs(&t0, &t1) {
-                            let addresses = state.entry(pair_token).or_insert(Vec::new());
-                            addresses.push(pool.attributes.address);
-                        } else {
-                            tracing::info!("Failed to create pool key");
-                        }
-                    });
+                    tracing::info!("{pool:#?}");
+                    // self.tx.send_modify(|state| {
+                    //     let t0 = pool.attributes.relationships.base_token.data.id;
+                    //     let t1 = pool.attributes.relationships.quote_token.data.id;
+                    //     if let Some(pair_token) = super::utils::pair_addrs(&t0, &t1) {
+                    //         let addresses = state.entry(pair_token).or_insert(Vec::new());
+                    //         addresses.push(pool.attributes.address);
+                    //     } else {
+                    //         tracing::info!("Failed to create pool key");
+                    //     }
+                    // });
                 }
                 tracing::info!("Waiting 15 secs for next pool batch");
             }

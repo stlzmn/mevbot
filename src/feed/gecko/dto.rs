@@ -34,7 +34,7 @@ pub struct GeckoPoolAttrib {
     // quote_token_price_usd: f64,
     // quote_token_price_native_currency: f64,
     pub address: Address,
-    pub relationships: TokenRelationships,
+    // pub relationships: TokenRelationships,
     // pool_created_at: DateTime<Utc>,
     // fdv_usd: f64,
     // market_cap_usd: f64,
