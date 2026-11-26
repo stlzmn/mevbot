@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use alloy::primitives::Address;
 
-use crate::gecko::PoolRegistry;
+use crate::PoolRegistry;
 
 #[derive(Debug, thiserror::Error)]
 pub enum FeedError {

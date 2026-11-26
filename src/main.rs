@@ -1,7 +1,6 @@
 use alloy::providers::{ProviderBuilder, WsConnect};
 use mev_bot::gecko::GeckoIndexer;
-use mev_bot::{AppConfig, Searcher, example_run};
-use revm::primitives::ruint::algorithms::ge;
+use mev_bot::{AppConfig, PoolRegistry, Searcher, example_run};
 
 #[tokio::main]
 async fn main() -> eyre::Result<()> {
@@ -12,12 +11,12 @@ async fn main() -> eyre::Result<()> {
     // let provider = Arc::new(ProviderBuilder::new().connect_ws(ws).await?);
 
     // let http_client = Arc::new(HttpClient::default());
-    let mut gecko_indexer = GeckoIndexer::new(config.indexer);
-    // let mut gecko_searcher = Searcher::new(gecko_indexer.subscribe());
+    let pool_reg = PoolRegistry::default();
+    let mut gecko_indexer = GeckoIndexer::new(config.indexer, pool_reg.clone());
+    let gecko_searcher = Searcher::new(pool_reg.clone());
+
+    let _ = tokio::join!(gecko_indexer.index(), gecko_searcher.pools());
     //
-    if let Err(e) = gecko_indexer.index().await {
-        eprintln!("KURWA {e}");
-    }
 
     Ok(())
 }

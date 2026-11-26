@@ -5,6 +5,7 @@ mod error;
 pub mod gecko;
 mod http;
 mod index;
+mod pool_registry;
 mod price;
 
 use alloy::primitives::U256;
@@ -14,6 +15,7 @@ pub use db::*;
 pub use error::*;
 pub use http::*;
 pub use index::*;
+pub use pool_registry::*;
 pub use price::*;
 
 #[async_trait::async_trait]
