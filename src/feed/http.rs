@@ -1,3 +1,6 @@
+use std::ops::Mul;
+use std::time::Duration;
+
 use alloy::rlp::bytes;
 use url::Url;
 
@@ -10,27 +13,43 @@ pub struct HttpClient {
 
 impl Default for HttpClient {
     fn default() -> Self {
-        Self {
-            client: reqwest::Client::new(),
-        }
+        let client = reqwest::ClientBuilder::new()
+            .timeout(Duration::from_secs(1))
+            .build()
+            .expect("Failed to build HttpClient");
+        Self { client }
     }
 }
 
 pub struct HttpResponse(pub bytes::Bytes);
-pub struct HttpRequest(pub Url);
 
 impl Client for HttpClient {
-    type Request = HttpRequest;
     type Response = HttpResponse;
-    async fn request(&self, request: HttpRequest) -> Result<Self::Response, FeedError> {
-        let resp = self
-            .client
-            .get(request.0)
-            .send()
-            .await?
-            .error_for_status()?;
-        let body = resp.bytes().await?;
+    async fn request(&self, url: Url) -> Result<Self::Response, FeedError> {
+        let mut backoff = Duration::from_secs(1);
+        let mut max_tries = 10;
 
-        Ok(HttpResponse(body))
+        let resp = loop {
+            let attempt = self.client.get(url.clone()).send().await?;
+            if max_tries == 0 {
+                return Err(FeedError::Disconnected);
+            }
+
+            match attempt.error_for_status() {
+                Ok(resp) => break resp,
+                Err(error) if error.status() == Some(reqwest::StatusCode::TOO_MANY_REQUESTS) => {
+                    tracing::info!("Too many requests. Retry in {}", backoff.as_secs_f32());
+                    tokio::time::sleep(backoff).await;
+                    max_tries -= 1;
+                    backoff *= 2;
+                }
+                Err(_) => {
+                    tracing::info!("Unknown http error. Exit.");
+                    return Err(FeedError::Disconnected);
+                }
+            }
+        };
+
+        Ok(HttpResponse(resp.bytes().await?))
     }
 }

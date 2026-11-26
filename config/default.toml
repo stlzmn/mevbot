@@ -6,6 +6,7 @@ request_timeout_ms = 200
 min_profit_wei = 10000000000000000
 max_hops = 3
 
+
 [indexer.network]
 url = "https://api.geckoterminal.com/api/v2"
 destination = "data/networks.json"

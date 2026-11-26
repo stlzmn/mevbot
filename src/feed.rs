@@ -1,4 +1,3 @@
-mod cache;
 mod client;
 mod config;
 mod db;
@@ -9,7 +8,6 @@ mod index;
 mod price;
 
 use alloy::primitives::U256;
-pub use cache::*;
 pub use client::*;
 pub use config::*;
 pub use db::*;
