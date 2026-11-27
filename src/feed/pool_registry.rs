@@ -8,6 +8,21 @@ pub struct Inner {
     pub registry: RwLock<HashMap<String, Vec<Address>>>,
 }
 
+// use std::{path::Path, process::Output, time::Duration};
+//
+// use serde::Serialize;
+// use url::Url;
+//
+// use crate::{Client, FeedConfig, FeedError};
+//
+// fn save<T: Serialize>(what: T, destination: &Path) -> impl Future<Output = Result<(), FeedError>> {
+//     async move {
+//         let json = serde_json::to_vec_pretty(&what)?;
+//         tokio::fs::write(destination, json).await?;
+//         Ok(())
+//     }
+// }
+
 #[derive(Clone, Default)]
 pub struct PoolRegistry {
     pub inner: Arc<Inner>,

@@ -4,7 +4,6 @@ mod db;
 mod error;
 pub mod gecko;
 mod http;
-mod index;
 mod pool_registry;
 mod price;
 
@@ -14,7 +13,6 @@ pub use config::*;
 pub use db::*;
 pub use error::*;
 pub use http::*;
-pub use index::*;
 pub use pool_registry::*;
 pub use price::*;
 
