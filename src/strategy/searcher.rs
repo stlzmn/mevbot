@@ -3,7 +3,7 @@ use alloy::providers::Provider;
 use tokio::task::JoinSet;
 
 use crate::PoolRegistry;
-use crate::slot0_data;
+use crate::{get_reserves, slot0_data};
 use std::marker::PhantomData;
 use std::sync::Arc;
 use std::time::Duration;
@@ -37,11 +37,14 @@ where
                 for address in addresses {
                     let p = self.provider.clone();
                     let addr = address.to_owned();
-                    set.spawn(async move { slot0_data(p, addr).await });
+                    // set.spawn(async move { (addr, slot0_data(p, addr).await) });
+                    set.spawn(async move { (addr, get_reserves(p, addr).await) });
                 }
                 while let Some(slot) = set.join_next().await {
-                    let data = slot.unwrap().unwrap();
-                    tracing::info!("{addresses:?} -> {:#?}", data);
+                    let (addr, data) = slot.unwrap();
+                    if let Ok(reserves_info) = data {
+                        tracing::info!("{addr:?} Reserves -> {:#?}", reserves_info);
+                    }
                 }
             }
         }
