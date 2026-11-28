@@ -3176,6 +3176,7 @@ version = "0.1.0"
 dependencies = [
  "alloy",
  "anvil",
+ "async-stream",
  "async-trait",
  "chrono",
  "csv",

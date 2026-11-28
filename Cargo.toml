@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 alloy = { version = "2.5.0", features = ["full", "provider-http", "signer-local", "node-bindings"] }
 anvil = "0.3.2"
+async-stream = "0.3.6"
 async-trait = "0.1.92"
 chrono = { version = "0.4.45", features = ["serde"] }
 csv = "1.4.0"

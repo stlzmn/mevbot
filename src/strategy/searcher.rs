@@ -27,26 +27,26 @@ where
         }
     }
 
-    pub async fn pools(&self) {
-        let mut interval = tokio::time::interval(Duration::from_secs(5));
-        loop {
-            interval.tick().await;
-            let pools = self.pool_registry.inner.registry.read().await;
-            for (_pool_id, addresses) in pools.iter() {
-                let mut set = JoinSet::new();
-                for address in addresses {
-                    let p = self.provider.clone();
-                    let addr = address.to_owned();
-                    // set.spawn(async move { (addr, slot0_data(p, addr).await) });
-                    set.spawn(async move { (addr, get_reserves(p, addr).await) });
-                }
-                while let Some(slot) = set.join_next().await {
-                    let (addr, data) = slot.unwrap();
-                    if let Ok(reserves_info) = data {
-                        tracing::info!("{addr:?} Reserves -> {:#?}", reserves_info);
-                    }
-                }
-            }
-        }
-    }
+    // pub async fn pools(&self) {
+    // let mut interval = tokio::time::interval(Duration::from_secs(5));
+    // loop {
+    //     interval.tick().await;
+    //     let pools = self.pool_registry.inner.registry.read().await;
+    //     for (_pool_id, addresses) in pools.iter() {
+    //         let mut set = JoinSet::new();
+    //         for address in addresses {
+    //             let p = self.provider.clone();
+    //             let addr = address.to_owned();
+    //             // set.spawn(async move { (addr, slot0_data(p, addr).await) });
+    //             set.spawn(async move { (addr, get_reserves(p, addr).await) });
+    //         }
+    //         while let Some(slot) = set.join_next().await {
+    //             let (addr, data) = slot.unwrap();
+    //             if let Ok(reserves_info) = data {
+    //                 tracing::info!("{addr:?} Reserves -> {:#?}", reserves_info);
+    //             }
+    //         }
+    //     }
+    // }
+    // }
 }

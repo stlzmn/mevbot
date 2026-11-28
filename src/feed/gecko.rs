@@ -1,6 +1,6 @@
 mod dto;
-mod indexer;
+mod fetcher;
 mod utils;
 
 pub use dto::*;
-pub use indexer::*;
+pub use fetcher::*;

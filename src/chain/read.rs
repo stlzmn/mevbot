@@ -3,7 +3,6 @@ use alloy::{
     network::Network,
     primitives::{Address, U32, U256, aliases::U112},
     providers::Provider,
-    rlp::bytes::buf::Chain,
     signers::k256::elliptic_curve::consts::U11,
     sol,
 };
@@ -28,14 +27,15 @@ pub struct PoolReserves {
     block_timestamp: U32,
 }
 
-// impl From<
-
 sol! {
     #[sol(rpc)]
     contract ERC20 {
         function getReserves() public view returns (uint112, uint112, uint32);
+        function token0() public view returns (address);
+        function token1() public view returns (address);
     }
 }
+
 pub async fn get_reserves<P, N>(
     p: Arc<P>,
     address: Address,
@@ -51,4 +51,29 @@ where
         .await
         .map_err(|_| ChainError::PoolReservesFetch)?;
     Ok((reserves._0, reserves._1, reserves._2))
+}
+
+pub struct PoolTokens {
+    pub token0: Address,
+    pub token1: Address,
+}
+
+pub async fn get_tokens<P, N>(p: Arc<P>, address: Address) -> Result<PoolTokens, ChainError>
+where
+    P: Provider<N>,
+    N: Network,
+{
+    let erc20 = ERC20::new(address, p);
+    let token0 = erc20
+        .token0()
+        .call()
+        .await
+        .map_err(|_| ChainError::TokenAddressFetch)?;
+    let token1 = erc20
+        .token1()
+        .call()
+        .await
+        .map_err(|_| ChainError::TokenAddressFetch)?;
+
+    Ok(PoolTokens { token0, token1 })
 }

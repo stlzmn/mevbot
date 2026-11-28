@@ -4,4 +4,6 @@ pub enum ChainError {
     SlotInfoFetch,
     #[error("Failed to fetch pool reserves")]
     PoolReservesFetch,
+    #[error("Failed to fetch token address")]
+    TokenAddressFetch,
 }

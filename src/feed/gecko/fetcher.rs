@@ -1,11 +1,11 @@
 use crate::{
-    Client, FeedError, HttpClient, HttpResponse, IndexerConfig, Pool, PoolRegistry,
+    Client, FeedError, FeedFetcher, HttpClient, HttpResponse, IndexerConfig, PoolRegistry,
     gecko::{GeckoDexes, GeckoNetworks, GeckoPools},
 };
-use std::{collections::HashMap, time::Duration};
-
 use alloy::primitives::Address;
-use serde::{Deserialize, de::DeserializeOwned};
+use async_stream::stream;
+use futures::Stream;
+use serde::de::DeserializeOwned;
 
 #[derive(Debug, Clone, Eq, PartialEq, Hash)]
 pub struct NetworkId(String);
@@ -13,23 +13,13 @@ pub struct NetworkId(String);
 #[derive(Debug, Clone, Eq, PartialEq, Hash)]
 pub struct DexId(String);
 
-pub struct GeckoIndexer {
+pub struct GeckoFetcher {
     config: IndexerConfig,
     client: HttpClient,
     pool_reg: PoolRegistry,
 }
 
-impl GeckoIndexer {
-    pub fn new(config: IndexerConfig, pool_reg: PoolRegistry) -> Self {
-        let client = HttpClient::default();
-
-        Self {
-            config,
-            client,
-            pool_reg,
-        }
-    }
-
+impl FeedFetcher for GeckoFetcher {
     async fn fetch<
         T: DeserializeOwned + TryFrom<HttpResponse, Error = FeedError> + IntoIterator,
     >(
@@ -43,7 +33,43 @@ impl GeckoIndexer {
         self.client.request(url).await.and_then(T::try_from)
     }
 
-    pub async fn index(&mut self) -> Result<(), FeedError> {
+    fn pools(&mut self) -> impl Stream<Item = Result<Address, FeedError>> {
+        stream! {
+            let networks = self.fetch::<GeckoNetworks>(&["networks"]).await?;
+            for network in networks {
+                let dexes = self
+                    .fetch::<GeckoDexes>(&["networks", network.id.as_str(), "dexes"])
+                    .await?;
+                for dex in dexes {
+                    let pools = self
+                        .fetch::<GeckoPools>(&[
+                            "networks",
+                            network.id.as_str(),
+                            "dexes",
+                            dex.id.as_str(),
+                            "pools",
+                        ])
+                        .await?;
+                    for pool in pools {
+                        yield Ok(pool.attributes.address);
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl GeckoFetcher {
+    pub fn new(config: IndexerConfig, pool_reg: PoolRegistry) -> Self {
+        let client = HttpClient::default();
+
+        Self {
+            config,
+            client,
+            pool_reg,
+        }
+    }
+    pub async fn cache(&mut self) -> Result<(), FeedError> {
         let networks = self.fetch::<GeckoNetworks>(&["networks"]).await?;
         for network in networks {
             let dexes = self
@@ -66,7 +92,6 @@ impl GeckoIndexer {
                 }
             }
         }
-
         Ok(())
     }
 }

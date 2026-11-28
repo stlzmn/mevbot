@@ -7,14 +7,16 @@ mod http;
 mod pool_registry;
 mod price;
 
-use alloy::primitives::U256;
+use alloy::primitives::{Address, U256};
 pub use client::*;
 pub use config::*;
 pub use db::*;
 pub use error::*;
+use futures::Stream;
 pub use http::*;
 pub use pool_registry::*;
 pub use price::*;
+use serde::de::DeserializeOwned;
 
 #[async_trait::async_trait]
 pub trait PriceSource: Send + Sync {
@@ -23,4 +25,12 @@ pub trait PriceSource: Send + Sync {
 
 pub struct PriceUpdate {
     pub price: U256,
+}
+
+pub trait FeedFetcher {
+    fn fetch<T: DeserializeOwned + TryFrom<HttpResponse, Error = FeedError> + IntoIterator>(
+        &mut self,
+        path: &[&str],
+    ) -> impl Future<Output = Result<T, FeedError>>;
+    fn pools(&mut self) -> impl Stream<Item = Result<Address, FeedError>>;
 }
