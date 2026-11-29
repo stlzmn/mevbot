@@ -1,4 +1,4 @@
-use std::{marker::PhantomData, sync::Arc, time::Duration};
+use std::{marker::PhantomData, sync::Arc};
 
 use super::make_pool_key;
 use crate::{FeedFetcher, PoolRegistry};
@@ -18,8 +18,7 @@ where
     N: Network,
     F: FeedFetcher,
 {
-    pub fn new(provider: Arc<P>, source: F) -> Self {
-        let registry = PoolRegistry::default();
+    pub fn new(provider: Arc<P>, source: F, registry: PoolRegistry) -> Self {
         Self {
             provider,
             source,
@@ -41,9 +40,6 @@ where
                     }
                 }
                 Err(e) => tracing::error!("{e}"),
-            }
-            for (k, v) in self.registry.inner.registry.read().await.iter() {
-                tracing::info!("Indexed: {k}: {v:#?}");
             }
         }
     }

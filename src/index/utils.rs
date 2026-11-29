@@ -1,12 +1,8 @@
-use alloy::{
-    network::Network,
-    primitives::{Address, address},
-    providers::Provider,
-};
+use alloy::{network::Network, primitives::Address, providers::Provider};
 use std::cmp::Ordering;
 use std::sync::Arc;
 
-use crate::{IndexerError, PoolIndexer, PoolTokens, get_token_addr_pair};
+use crate::{IndexerError, PoolTokens, get_token_addr_pair};
 
 pub async fn make_pool_key<P: Provider<N>, N: Network>(
     provider: Arc<P>,
@@ -30,6 +26,7 @@ pub fn pair_addrs(t0: Address, t1: Address) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloy::primitives::address;
 
     #[test]
     fn test_key_from_token_pair() {

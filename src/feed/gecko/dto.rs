@@ -1,9 +1,7 @@
 use alloy::primitives::Address;
-use chrono::{DateTime, Utc};
 use core::fmt;
-use futures::stream::Iter;
 
-use crate::{FeedError, HttpResponse, Token};
+use crate::{FeedError, HttpResponse};
 use serde::{self, Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]

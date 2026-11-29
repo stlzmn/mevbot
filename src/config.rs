@@ -1,6 +1,6 @@
 use url::Url;
 
-use crate::{FeedConfig, IndexerConfig, StrategyConfig, SwapPairInfo};
+use crate::{IndexerConfig, StrategyConfig};
 use serde::Deserialize;
 use std::path::Path;
 

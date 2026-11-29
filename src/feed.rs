@@ -10,7 +10,6 @@ mod price;
 use alloy::primitives::{Address, U256};
 pub use client::*;
 pub use config::*;
-pub use db::*;
 pub use error::*;
 use futures::Stream;
 pub use http::*;

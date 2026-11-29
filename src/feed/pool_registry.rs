@@ -1,5 +1,8 @@
 use alloy::primitives::Address;
+use async_stream::stream;
+use futures::Stream;
 use std::collections::HashMap;
+use std::collections::hash_map::Values;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
@@ -47,4 +50,13 @@ impl PoolRegistry {
             .or_insert(vec![])
             .push(value)
     }
+
+    // pub async fn stream(&mut self) -> impl Stream<Item = (&String, &Vec<Address>)> {
+    //     let inner = self.inner.clone();
+    //     stream! {
+    //         for bucket in inner.registry.read().await.iter() {
+    //             yield bucket;
+    //         }
+    //     }
+    // }
 }

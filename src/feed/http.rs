@@ -1,4 +1,3 @@
-use std::ops::Mul;
 use std::time::Duration;
 
 use alloy::rlp::bytes;

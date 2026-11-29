@@ -1,9 +1,8 @@
-use crate::{Slot0Storage, chain::error::ChainError};
+use crate::{PoolTokens, Slot0Storage, chain::error::ChainError};
 use alloy::{
     network::Network,
-    primitives::{Address, U32, U256, aliases::U112},
+    primitives::{Address, U256, aliases::U112},
     providers::Provider,
-    signers::k256::elliptic_curve::consts::U11,
     sol,
 };
 use std::sync::Arc;
@@ -19,12 +18,6 @@ where
         .map_err(|_| ChainError::SlotInfoFetch)?
         .into();
     Ok(storage0)
-}
-
-pub struct PoolReserves {
-    reserve0: U112,
-    reserve1: U11,
-    block_timestamp: U32,
 }
 
 sol! {
@@ -52,8 +45,6 @@ where
         .map_err(|_| ChainError::PoolReservesFetch)?;
     Ok((reserves._0, reserves._1, reserves._2))
 }
-
-pub struct PoolTokens(pub Address, pub Address);
 
 pub async fn get_token_addr_pair<P, N>(
     p: Arc<P>,

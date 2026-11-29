@@ -1,5 +1,5 @@
 use crate::{
-    Client, FeedError, FeedFetcher, HttpClient, HttpResponse, IndexerConfig, PoolRegistry,
+    Client, FeedError, FeedFetcher, HttpClient, HttpResponse, IndexerConfig,
     gecko::{GeckoDexes, GeckoNetworks, GeckoPools},
 };
 use alloy::primitives::Address;
@@ -16,7 +16,6 @@ pub struct DexId(String);
 pub struct GeckoFetcher {
     config: IndexerConfig,
     client: HttpClient,
-    pool_reg: PoolRegistry,
 }
 
 impl FeedFetcher for GeckoFetcher {
@@ -60,38 +59,34 @@ impl FeedFetcher for GeckoFetcher {
 }
 
 impl GeckoFetcher {
-    pub fn new(config: IndexerConfig, pool_reg: PoolRegistry) -> Self {
+    pub fn new(config: IndexerConfig) -> Self {
         let client = HttpClient::default();
 
-        Self {
-            config,
-            client,
-            pool_reg,
-        }
+        Self { config, client }
     }
-    pub async fn cache(&mut self) -> Result<(), FeedError> {
-        let networks = self.fetch::<GeckoNetworks>(&["networks"]).await?;
-        for network in networks {
-            let dexes = self
-                .fetch::<GeckoDexes>(&["networks", network.id.as_str(), "dexes"])
-                .await?;
-            for dex in dexes {
-                let pools = self
-                    .fetch::<GeckoPools>(&[
-                        "networks",
-                        network.id.as_str(),
-                        "dexes",
-                        dex.id.as_str(),
-                        "pools",
-                    ])
-                    .await?;
-                for pool in pools {
-                    let dex_id = dex.id.clone();
-                    tracing::info!("Saving pool from {:?}", dex_id);
-                    self.pool_reg.insert(dex_id, pool.attributes.address).await;
-                }
-            }
-        }
-        Ok(())
-    }
+    // pub async fn cache(&mut self) -> Result<(), FeedError> {
+    //     let networks = self.fetch::<GeckoNetworks>(&["networks"]).await?;
+    //     for network in networks {
+    //         let dexes = self
+    //             .fetch::<GeckoDexes>(&["networks", network.id.as_str(), "dexes"])
+    //             .await?;
+    //         for dex in dexes {
+    //             let pools = self
+    //                 .fetch::<GeckoPools>(&[
+    //                     "networks",
+    //                     network.id.as_str(),
+    //                     "dexes",
+    //                     dex.id.as_str(),
+    //                     "pools",
+    //                 ])
+    //                 .await?;
+    //             for pool in pools {
+    //                 let dex_id = dex.id.clone();
+    //                 tracing::info!("Saving pool from {:?}", dex_id);
+    //                 self.pool_reg.insert(dex_id, pool.attributes.address).await;
+    //             }
+    //         }
+    //     }
+    //     Ok(())
+    // }
 }
