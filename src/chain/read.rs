@@ -53,12 +53,12 @@ where
     Ok((reserves._0, reserves._1, reserves._2))
 }
 
-pub struct PoolTokens {
-    pub token0: Address,
-    pub token1: Address,
-}
+pub struct PoolTokens(pub Address, pub Address);
 
-pub async fn get_tokens<P, N>(p: Arc<P>, address: Address) -> Result<PoolTokens, ChainError>
+pub async fn get_token_addr_pair<P, N>(
+    p: Arc<P>,
+    address: Address,
+) -> Result<PoolTokens, ChainError>
 where
     P: Provider<N>,
     N: Network,
@@ -75,5 +75,5 @@ where
         .await
         .map_err(|_| ChainError::TokenAddressFetch)?;
 
-    Ok(PoolTokens { token0, token1 })
+    Ok(PoolTokens(token0, token1))
 }
