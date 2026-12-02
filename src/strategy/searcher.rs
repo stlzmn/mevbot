@@ -1,14 +1,12 @@
 use alloy::network::Network;
+use alloy::primitives::Address;
 use alloy::providers::Provider;
-use chrono::RoundingError::DurationExceedsLimit;
-use revm::interpreter::GasTracker;
 use tokio::sync::mpsc;
-use tokio::task::JoinSet;
-use tokio::time::interval;
 
 use crate::PoolRegistry;
-use crate::get_reserves;
+use crate::Slot0Storage;
 use crate::slot0_data;
+use crate::u256_to_f64;
 use std::marker::PhantomData;
 use std::sync::Arc;
 use std::time::Duration;
@@ -34,34 +32,39 @@ where
 
     pub async fn search(&self) {
         let mut interval = tokio::time::interval(Duration::from_secs(1));
-        let (tx, mut rx) = mpsc::channel(100);
-
-        tokio::spawn(async move {
-            while let Some(data) = rx.recv().await {
-                if let Ok(slot0) = data {
-                    tracing::info!("Slot0 received {slot0:#?}");
-                }
-            }
-        });
 
         loop {
-            let regs: Vec<_> = {
-                let guard = self.pool_registry.inner.registry.read().await;
-                guard
-                    .values()
-                    .filter(|bucket| bucket.len() > 2)
-                    .cloned()
-                    .collect()
-            };
-            for reg in regs {
+            let pool_k_v = self
+                .pool_registry
+                .inner
+                .registry
+                .read()
+                .await
+                .clone()
+                .into_iter()
+                .filter(|(_, b)| b.len() > 2)
+                .collect::<Vec<(String, Vec<Address>)>>();
+
+            for (pool_id, bucket) in pool_k_v {
                 interval.tick().await;
-                for address in reg {
+                let (tx, mut rx) = mpsc::channel::<Slot0Storage>(50);
+
+                tokio::spawn(async move {
+                    let mut prices = Vec::new();
+                    while let Some(data) = rx.recv().await {
+                        prices.push(data.sqrt_price_x96);
+                    }
+                    tracing::info!("{}\t{:#?}", pool_id, prices);
+                });
+
+                for address in bucket {
                     let p = self.provider.clone();
                     let addr = address.to_owned();
                     let tx = tx.clone();
                     tokio::spawn(async move {
-                        let r = slot0_data(p, addr).await;
-                        let _ = tx.send(r).await;
+                        if let Ok(r) = slot0_data(p, addr).await {
+                            let _ = tx.send(r).await;
+                        }
                     });
                 }
             }
