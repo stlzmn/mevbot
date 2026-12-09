@@ -1,32 +1,26 @@
-use alloy::network::Network;
 use alloy::primitives::Address;
-use alloy::providers::Provider;
 use tokio::sync::mpsc;
 
 use crate::PoolRegistry;
-use crate::Slot0Storage;
-use crate::slot0_data;
-use crate::u256_to_f64;
-use std::marker::PhantomData;
+use crate::PoolTokens;
+use crate::Quoter;
+use crate::get_token_addr_pair;
+use crate::quoter::ChainState;
+use crate::quoter::helpers::RevmProvider;
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::sync::Mutex;
 
-pub struct Searcher<P, N> {
+pub struct Searcher {
     pub pool_registry: PoolRegistry,
-    pub provider: Arc<P>,
-    _n: PhantomData<N>,
+    pub quoter: Arc<Mutex<Quoter>>,
 }
 
-impl<P, N> Searcher<P, N>
-where
-    P: Provider<N> + 'static,
-    N: Network,
-{
-    pub fn new(pool_registry: PoolRegistry, provider: Arc<P>) -> Self {
+impl Searcher {
+    pub fn new(pool_registry: PoolRegistry, provider: RevmProvider, state: ChainState) -> Self {
         Self {
             pool_registry,
-            provider,
-            _n: PhantomData,
+            quoter: Arc::new(Mutex::new(Quoter::new(provider, state))),
         }
     }
 
@@ -47,23 +41,31 @@ where
 
             for (pool_id, bucket) in pool_k_v {
                 interval.tick().await;
-                let (tx, mut rx) = mpsc::channel::<Slot0Storage>(50);
+                let (tx, mut rx) = mpsc::channel::<(Address, PoolTokens)>(50);
 
+                let quoter = self.quoter.clone();
                 tokio::spawn(async move {
                     let mut prices = Vec::new();
-                    while let Some(data) = rx.recv().await {
-                        prices.push(data.sqrt_price_x96);
+                    while let Some((pool, data)) = rx.recv().await {
+                        prices.push(quoter.lock().await.quote(
+                            pool,
+                            data.0,
+                            data.1,
+                            Default::default(),
+                        ));
                     }
                     tracing::info!("{}\t{:#?}", pool_id, prices);
                 });
 
                 for address in bucket {
-                    let p = self.provider.clone();
-                    let addr = address.to_owned();
+                    let quoter = self.quoter.clone();
+                    let pool = address.to_owned();
                     let tx = tx.clone();
                     tokio::spawn(async move {
-                        if let Ok(r) = slot0_data(p, addr).await {
-                            let _ = tx.send(r).await;
+                        if let Ok(pair) =
+                            get_token_addr_pair(quoter.lock().await.provider.clone(), address).await
+                        {
+                            let _ = tx.send((pool, pair)).await;
                         }
                     });
                 }

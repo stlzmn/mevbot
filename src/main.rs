@@ -2,11 +2,13 @@ use std::sync::Arc;
 
 use alloy::providers::{ProviderBuilder, WsConnect};
 use mev_bot::gecko::GeckoFetcher;
-use mev_bot::{AppConfig, PoolIndexer, PoolRegistry, Searcher};
+use mev_bot::{AppConfig, PoolIndexer, PoolRegistry, Searcher, init_chain_state};
 
 #[tokio::main]
 async fn main() -> eyre::Result<()> {
     tracing_subscriber::fmt().init();
+    dotenvy::dotenv().ok();
+
     let config = AppConfig::load("config/default.toml")?;
 
     let ws = WsConnect::new(config.rpc.ws_url);
@@ -19,8 +21,19 @@ async fn main() -> eyre::Result<()> {
         GeckoFetcher::new(config.indexer),
         pool_reg.clone(),
     );
-    let searcher = Searcher::new(pool_reg.clone(), provider.clone());
+    let chain_state = init_chain_state(provider.clone()).await.unwrap();
+    let searcher = Searcher::new(pool_reg.clone(), provider.clone(), chain_state);
     let _ = tokio::join!(indexer.index(), searcher.search());
+
+    // let fork_block = self.provider.get_block_number().await?;
+    // let anvil = Anvil::new()
+    //     .fork(rpc_url)
+    //     .fork_block_number(fork_block)
+    //     .block_time(1u64)
+    //     .spawn();
+    //
+    // let anvil_provider = ProviderBuilder::new().connect_http(anvil.endpoint_url());
+    // let anvil_provider = Arc::new(anvil_provider);
 
     Ok(())
 }
