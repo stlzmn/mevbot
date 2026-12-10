@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Mutex;
 
-use crate::{AddressPair, ChainState, PoolRegistry, Quoter, RevmProvider, get_token_addr_pair};
+use crate::{AddressPair, ChainState, Pool, PoolRegistry, Quota, Quoter, RevmProvider};
 
 pub struct Searcher {
     pub pool_registry: PoolRegistry,
@@ -24,44 +24,38 @@ impl Searcher {
         let mut interval = tokio::time::interval(Duration::from_secs(1));
 
         loop {
-            let pool_k_v = self
+            interval.tick().await;
+            let snapshot: Vec<(AddressPair, Vec<Pool>)> = self
                 .pool_registry
-                .inner
-                .registry
-                .read()
+                .snapshot()
                 .await
-                .clone()
                 .into_iter()
-                .filter(|(_, b)| b.len() > 2)
-                .collect::<Vec<(AddressPair, Vec<Address>)>>();
+                .filter(|(_, b)| b.len() > 1)
+                .collect::<Vec<_>>();
 
-            for (pool_id, bucket) in pool_k_v {
-                interval.tick().await;
-                let (tx, mut rx) = mpsc::channel::<(Address, AddressPair)>(50);
-
-                let quoter = self.quoter.clone();
+            for (token_pair, bucket) in snapshot {
+                let (tx, mut rx) = mpsc::channel::<(Pool, Quota)>(50);
                 tokio::spawn(async move {
                     let mut prices = Vec::new();
-                    while let Some((pool, data)) = rx.recv().await {
-                        prices.push(quoter.lock().await.quote(
-                            pool,
-                            data.0,
-                            data.1,
-                            Default::default(),
-                        ));
+                    while let Some(res) = rx.recv().await {
+                        prices.push(res);
                     }
-                    tracing::info!("{}\t{:#?}", pool_id, prices);
+                    tracing::info!("{}\t{:#?}", token_pair, prices);
                 });
 
-                for address in bucket {
-                    let quoter = self.quoter.clone();
-                    let pool = address.to_owned();
+                for pool_info in bucket {
                     let tx = tx.clone();
+                    let quoter = self.quoter.clone();
                     tokio::spawn(async move {
-                        if let Ok(pair) =
-                            get_token_addr_pair(quoter.lock().await.provider.clone(), address).await
-                        {
-                            let _ = tx.send((pool, pair)).await;
+                        if let Ok(quota) = quoter.lock().await.quote(
+                            pool_info.address,
+                            pool_info.token0.address,
+                            pool_info.token1.address,
+                            Default::default(),
+                        ) {
+                            let _ = tx.send((pool_info, quota)).await;
+                        } else {
+                            tracing::info!("Quota calc failed");
                         }
                     });
                 }

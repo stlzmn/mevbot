@@ -1,13 +1,15 @@
-use alloy::primitives::Address;
+use async_stream::stream;
+use futures::Stream;
+use revm::primitives::{Address, address};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
-use crate::AddressPair;
+use crate::{AddressPair, Pool};
 
 #[derive(Default)]
 pub struct Inner {
-    pub registry: RwLock<HashMap<AddressPair, Vec<Address>>>,
+    pub registry: RwLock<HashMap<AddressPair, Vec<Pool>>>,
 }
 
 // use std::{path::Path, process::Output, time::Duration};
@@ -31,16 +33,12 @@ pub struct PoolRegistry {
 }
 
 impl PoolRegistry {
-    pub async fn get(&self, key: &AddressPair) -> Option<Vec<Address>> {
-        self.inner
-            .registry
-            .read()
-            .await
-            .get(key)
-            .map(|x| x.to_owned())
+    pub async fn get(&self, key: &AddressPair) -> Option<Vec<Pool>> {
+        let rw = self.inner.registry.read().await;
+        rw.get(key).cloned()
     }
 
-    pub async fn insert(&mut self, key: AddressPair, value: Address) {
+    pub async fn insert(&mut self, key: AddressPair, value: Pool) {
         self.inner
             .registry
             .write()
@@ -50,12 +48,10 @@ impl PoolRegistry {
             .push(value)
     }
 
-    // pub async fn stream(&mut self) -> impl Stream<Item = (&String, &Vec<Address>)> {
-    //     let inner = self.inner.clone();
-    //     stream! {
-    //         for bucket in inner.registry.read().await.iter() {
-    //             yield bucket;
-    //         }
-    //     }
-    // }
+    pub async fn snapshot(&self) -> Vec<(AddressPair, Vec<Pool>)> {
+        let rw = self.inner.registry.read().await;
+        rw.iter()
+            .map(|bucket| (bucket.0.to_owned(), bucket.1.to_owned()))
+            .collect::<Vec<_>>()
+    }
 }

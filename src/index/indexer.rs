@@ -1,7 +1,6 @@
 use std::{marker::PhantomData, sync::Arc};
 
-use super::make_pool_key;
-use crate::{FeedFetcher, PoolRegistry};
+use crate::{FeedFetcher, PoolRegistry, get_pool_info, index::utils::pair_addrs};
 use alloy::{network::Network, providers::Provider};
 use futures::{StreamExt, pin_mut};
 
@@ -34,9 +33,11 @@ where
         while let Some(maybe_addr) = s.next().await {
             match maybe_addr {
                 Ok(addr) => {
-                    if let Ok(pool_key) = make_pool_key(self.provider.clone(), addr).await {
-                        tracing::info!("Indexing {addr:?}");
-                        self.registry.insert(pool_key, addr).await;
+                    if let Ok(pool) = get_pool_info(self.provider.clone(), addr).await {
+                        if let Some(key) = pair_addrs(pool.token0.address, pool.token1.address) {
+                            tracing::info!("Indexing {key}");
+                            self.registry.insert(key, pool).await;
+                        }
                     }
                 }
                 Err(e) => tracing::error!("{e}"),

@@ -67,33 +67,52 @@ pub async fn get_token_info<P: Provider<N>, N: Network>(
     })
 }
 
-// pub async fn get_pool_info<P, N>(
-//     p: Arc<P>,
-//     address: Address,
-// ) -> Result<Pool, ChainError>
-// where
-//     P: Provider<N>,
-//     N: Network,
-// {
-//     let lp = LiquidityPool::new(address, p);
-//     let (token0, token1) = tokio::try_join!(
-//         async {
-//             lp.token0()
-//                 .call()
-//                 .await
-//                 .map_err(|_| ChainError::TokenAddressFetch)
-//         },
-//         async {
-//             lp.token1()
-//                 .call()
-//                 .await
-//                 .map_err(|_| ChainError::TokenAddressFetch)
-//         },
-//
-//     )?;
-//
-//     Ok(AddressPair(token0, token1))
-// }
+pub async fn get_pool_info<P, N>(p: Arc<P>, address: Address) -> Result<Pool, ChainError>
+where
+    P: Provider<N>,
+    N: Network,
+{
+    let lp = LiquidityPool::new(address, p.clone());
+    let (symbol, token0_address, token1_address) = tokio::try_join!(
+        async {
+            lp.symbol()
+                .call()
+                .await
+                .map_err(|_| ChainError::TokenAddressFetch)
+        },
+        async {
+            lp.token0()
+                .call()
+                .await
+                .map_err(|_| ChainError::TokenAddressFetch)
+        },
+        async {
+            lp.token1()
+                .call()
+                .await
+                .map_err(|_| ChainError::TokenAddressFetch)
+        },
+    )?;
+    let (token0, token1) = tokio::try_join!(
+        async {
+            get_token_info(p.clone(), token0_address)
+                .await
+                .map_err(|_| ChainError::TokenAddressFetch)
+        },
+        async {
+            get_token_info(p.clone(), token1_address)
+                .await
+                .map_err(|_| ChainError::TokenAddressFetch)
+        },
+    )?;
+
+    Ok(Pool {
+        symbol,
+        address,
+        token0,
+        token1,
+    })
+}
 
 pub async fn get_token_addr_pair<P, N>(
     p: Arc<P>,

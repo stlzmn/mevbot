@@ -2,9 +2,9 @@ use crate::{TokenInfo, u256_to_f64};
 use alloy::primitives::{Address, U256};
 use serde::Deserialize;
 
-#[derive(Deserialize, Debug)]
+#[derive(Clone, PartialEq, Eq, Deserialize, Debug)]
 pub struct Pool {
-    pub moniker: String,
+    pub symbol: String,
     pub address: Address,
     pub token0: TokenInfo,
     pub token1: TokenInfo,
