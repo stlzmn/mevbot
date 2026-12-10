@@ -1,22 +1,17 @@
-use alloy::network::{Ethereum, NetworkTransactionBuilder, TransactionBuilder};
+use alloy::network::{NetworkTransactionBuilder, TransactionBuilder};
 use alloy::primitives::aliases::U24;
 use alloy::primitives::{Address, Bytes, U160, U256};
-use alloy::providers::fillers::{
-    BlobGasFiller, ChainIdFiller, FillProvider, GasFiller, JoinFill, NonceFiller,
-};
-use alloy::providers::{Identity, Provider, RootProvider};
+use alloy::providers::Provider;
 use alloy::rpc::types::TransactionRequest;
 use alloy::sol;
 use alloy::sol_types::{SolCall, SolValue};
 use revm::context::result::{ExecutionResult, Output};
-use revm::database::{AlloyDB, CacheDB, WrapDatabaseAsync};
 use revm::primitives::keccak256;
 use revm::state::{AccountInfo, Bytecode};
 use revm::{Context, MainContext, primitives::TxKind};
 use revm::{ExecuteEvm, MainBuilder};
-use std::sync::Arc;
 
-use crate::contracts::{QuoteExactInputSingleParams, quoteExactInputSingleCall};
+use crate::{AlloyCacheDB, QuoteExactInputSingleParams, RevmProvider, quoteExactInputSingleCall};
 
 pub fn build_tx(to: Address, from: Address, calldata: Bytes, base_fee: u128) -> TransactionRequest {
     TransactionRequest::default()
@@ -57,18 +52,6 @@ pub fn decode_quote_response(response: Bytes) -> eyre::Result<u128> {
     let (amount_out, _, _, _) = <(u128, u128, u128, u128)>::abi_decode(&response)?;
     Ok(amount_out)
 }
-
-pub type AlloyCacheDB = CacheDB<WrapDatabaseAsync<AlloyDB<Ethereum, RevmProvider>>>;
-
-pub type RevmProvider = Arc<
-    FillProvider<
-        JoinFill<
-            Identity,
-            JoinFill<GasFiller, JoinFill<BlobGasFiller, JoinFill<NonceFiller, ChainIdFiller>>>,
-        >,
-        RootProvider,
-    >,
->;
 
 pub fn revm_revert(
     from: Address,

@@ -1,14 +1,13 @@
 use alloy::primitives::Address;
-use async_stream::stream;
-use futures::Stream;
 use std::collections::HashMap;
-use std::collections::hash_map::Values;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
+use crate::AddressPair;
+
 #[derive(Default)]
 pub struct Inner {
-    pub registry: RwLock<HashMap<String, Vec<Address>>>,
+    pub registry: RwLock<HashMap<AddressPair, Vec<Address>>>,
 }
 
 // use std::{path::Path, process::Output, time::Duration};
@@ -32,7 +31,7 @@ pub struct PoolRegistry {
 }
 
 impl PoolRegistry {
-    pub async fn get(&self, key: &str) -> Option<Vec<Address>> {
+    pub async fn get(&self, key: &AddressPair) -> Option<Vec<Address>> {
         self.inner
             .registry
             .read()
@@ -41,7 +40,7 @@ impl PoolRegistry {
             .map(|x| x.to_owned())
     }
 
-    pub async fn insert(&mut self, key: String, value: Address) {
+    pub async fn insert(&mut self, key: AddressPair, value: Address) {
         self.inner
             .registry
             .write()

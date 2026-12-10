@@ -1,9 +1,11 @@
-use crate::{PoolTokens, Slot0Storage, chain::error::ChainError};
+use crate::{
+    AddressPair, ERC20, Pool, Slot0Storage, TokenInfo,
+    chain::{contracts::LiquidityPool, error::ChainError},
+};
 use alloy::{
     network::Network,
     primitives::{Address, U256, aliases::U112},
     providers::Provider,
-    sol,
 };
 use std::sync::Arc;
 
@@ -20,15 +22,6 @@ where
     Ok(storage0)
 }
 
-sol! {
-    #[sol(rpc)]
-    contract ERC20 {
-        function getReserves() public view returns (uint112, uint112, uint32);
-        function token0() public view returns (address);
-        function token1() public view returns (address);
-    }
-}
-
 pub async fn get_reserves<P, N>(
     p: Arc<P>,
     address: Address,
@@ -37,7 +30,7 @@ where
     P: Provider<N>,
     N: Network,
 {
-    let erc20 = ERC20::new(address, p);
+    let erc20 = LiquidityPool::new(address, p);
     let reserves = erc20
         .getReserves()
         .call()
@@ -46,25 +39,85 @@ where
     Ok((reserves._0, reserves._1, reserves._2))
 }
 
+pub async fn get_token_info<P: Provider<N>, N: Network>(
+    p: Arc<P>,
+    address: Address,
+) -> Result<TokenInfo, ChainError> {
+    let erc20 = ERC20::new(address, p);
+    let (symbol, decimals) = tokio::try_join!(
+        async {
+            erc20
+                .symbol()
+                .call()
+                .await
+                .map_err(|_| ChainError::TokenAddressFetch)
+        },
+        async {
+            erc20
+                .decimals()
+                .call()
+                .await
+                .map_err(|_| ChainError::TokenAddressFetch)
+        }
+    )?;
+    Ok(TokenInfo {
+        symbol,
+        address,
+        decimals,
+    })
+}
+
+// pub async fn get_pool_info<P, N>(
+//     p: Arc<P>,
+//     address: Address,
+// ) -> Result<Pool, ChainError>
+// where
+//     P: Provider<N>,
+//     N: Network,
+// {
+//     let lp = LiquidityPool::new(address, p);
+//     let (token0, token1) = tokio::try_join!(
+//         async {
+//             lp.token0()
+//                 .call()
+//                 .await
+//                 .map_err(|_| ChainError::TokenAddressFetch)
+//         },
+//         async {
+//             lp.token1()
+//                 .call()
+//                 .await
+//                 .map_err(|_| ChainError::TokenAddressFetch)
+//         },
+//
+//     )?;
+//
+//     Ok(AddressPair(token0, token1))
+// }
+
 pub async fn get_token_addr_pair<P, N>(
     p: Arc<P>,
     address: Address,
-) -> Result<PoolTokens, ChainError>
+) -> Result<AddressPair, ChainError>
 where
     P: Provider<N>,
     N: Network,
 {
-    let erc20 = ERC20::new(address, p);
-    let token0 = erc20
-        .token0()
-        .call()
-        .await
-        .map_err(|_| ChainError::TokenAddressFetch)?;
-    let token1 = erc20
-        .token1()
-        .call()
-        .await
-        .map_err(|_| ChainError::TokenAddressFetch)?;
+    let lp = LiquidityPool::new(address, p);
+    let (token0, token1) = tokio::try_join!(
+        async {
+            lp.token0()
+                .call()
+                .await
+                .map_err(|_| ChainError::TokenAddressFetch)
+        },
+        async {
+            lp.token1()
+                .call()
+                .await
+                .map_err(|_| ChainError::TokenAddressFetch)
+        }
+    )?;
 
-    Ok(PoolTokens(token0, token1))
+    Ok(AddressPair(token0, token1))
 }

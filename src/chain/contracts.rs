@@ -19,3 +19,21 @@ sol! {
             uint256 gasEstimate,
         );
 }
+
+sol! {
+    #[sol(rpc)]
+    contract LiquidityPool {
+        function symbol() public view returns (string);
+        function getReserves() public view returns (uint112, uint112, uint32);
+        function token0() public view returns (address);
+        function token1() public view returns (address);
+    }
+}
+
+sol! {
+    #[sol(rpc)]
+    contract ERC20 {
+        function symbol() public view returns (string);
+        function decimals() public view returns (uint8);
+    }
+}

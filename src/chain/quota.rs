@@ -1,12 +1,10 @@
 use revm::primitives::{Address, U256};
 
 use crate::{
-    CUSTOM_QUOTER_ADDR, ME,
-    quoter::{
-        ChainState,
-        helpers::{
-            RevmProvider, decode_get_amount_out_response, get_amount_out_calldata, revm_revert,
-        },
+    CUSTOM_QUOTER_ADDR, ME, RevmProvider,
+    chain::{
+        helpers::{get_amount_out_calldata, revm_revert},
+        state::ChainState,
     },
 };
 
@@ -46,7 +44,7 @@ impl Quoter {
         })
     }
 
-    fn quote_with_volumes(
+    pub fn quote_many(
         &mut self,
         pool: Address,
         token_in: Address,

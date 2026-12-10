@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
-use alloy::providers::{ProviderBuilder, WsConnect};
+use alloy::node_bindings::Anvil;
+use alloy::providers::{Provider, ProviderBuilder, WsConnect};
 use mev_bot::gecko::GeckoFetcher;
 use mev_bot::{AppConfig, PoolIndexer, PoolRegistry, Searcher, init_chain_state};
+use tokio::task::JoinSet;
 
 #[tokio::main]
 async fn main() -> eyre::Result<()> {
@@ -11,29 +13,37 @@ async fn main() -> eyre::Result<()> {
 
     let config = AppConfig::load("config/default.toml")?;
 
-    let ws = WsConnect::new(config.rpc.ws_url);
-    let provider = Arc::new(ProviderBuilder::new().connect_ws(ws).await?);
+    let ws = WsConnect::new(config.rpc.ws_url.clone());
+    let provider = ProviderBuilder::new().connect_ws(ws).await?;
+    let provider = Arc::new(provider);
 
-    let pool_reg = PoolRegistry::default();
-
-    let mut indexer = PoolIndexer::new(
-        provider.clone(),
-        GeckoFetcher::new(config.indexer),
-        pool_reg.clone(),
-    );
-    let chain_state = init_chain_state(provider.clone()).await.unwrap();
-    let searcher = Searcher::new(pool_reg.clone(), provider.clone(), chain_state);
-    let _ = tokio::join!(indexer.index(), searcher.search());
-
-    // let fork_block = self.provider.get_block_number().await?;
+    // let fork_block = provider.get_block_number().await?;
     // let anvil = Anvil::new()
-    //     .fork(rpc_url)
+    //     .fork(config.rpc.ws_url)
     //     .fork_block_number(fork_block)
     //     .block_time(1u64)
     //     .spawn();
     //
     // let anvil_provider = ProviderBuilder::new().connect_http(anvil.endpoint_url());
     // let anvil_provider = Arc::new(anvil_provider);
+
+    let pool_reg = PoolRegistry::default();
+    let mut indexer = PoolIndexer::new(
+        provider.clone(),
+        pool_reg.clone(),
+        GeckoFetcher::new(config.indexer),
+    );
+    let chain_state = init_chain_state(provider.clone()).await.unwrap();
+    let searcher = Searcher::new(provider.clone(), pool_reg.clone(), chain_state);
+
+    let mut tasks = JoinSet::new();
+    tasks.spawn(async move {
+        indexer.index().await;
+    });
+    tasks.spawn(async move {
+        searcher.search().await;
+    });
+    tasks.join_all().await;
 
     Ok(())
 }

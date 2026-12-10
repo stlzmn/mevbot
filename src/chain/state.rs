@@ -7,17 +7,16 @@ use revm::{
 };
 
 use crate::{
-    CUSTOM_QUOTER_ADDR, ME, USDC_ADDR, V3_POOL_500_ADDR, V3_POOL_3000_ADDR, WETH_ADDR,
-    quoter::helpers::{
-        AlloyCacheDB, RevmProvider, init_account, init_account_with_bytecode,
-        insert_mapping_storage_slot,
-    },
+    AlloyCacheDB, CUSTOM_QUOTER_ADDR, ME, RevmProvider, USDC_ADDR, V3_POOL_500_ADDR,
+    V3_POOL_3000_ADDR, WETH_ADDR,
+    chain::helpers::{init_account, init_account_with_bytecode, insert_mapping_storage_slot},
 };
 
 pub struct ChainState {
     pub db: AlloyCacheDB,
 }
 
+// Stub for testing
 pub async fn init_chain_state(provider: RevmProvider) -> eyre::Result<ChainState> {
     let mut db = CacheDB::new(
         WrapDatabaseAsync::new(AlloyDB::new(provider.clone(), Default::default())).unwrap(),

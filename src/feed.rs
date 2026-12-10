@@ -1,6 +1,5 @@
 mod client;
 mod config;
-mod db;
 mod error;
 pub mod gecko;
 mod http;
@@ -8,13 +7,13 @@ mod pool_registry;
 mod price;
 
 use alloy::primitives::{Address, U256};
-pub use client::*;
-pub use config::*;
-pub use error::*;
+pub use client::Client;
+pub use config::{FeedConfig, IndexerConfig, PoolInfo, SwapPairInfo};
+pub use error::FeedError;
 use futures::Stream;
-pub use http::*;
+pub use http::{HttpClient, HttpResponse};
 pub use pool_registry::*;
-pub use price::*;
+pub use price::{AaveWeth, PricePair};
 use serde::de::DeserializeOwned;
 
 #[async_trait::async_trait]

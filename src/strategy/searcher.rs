@@ -1,15 +1,11 @@
 use alloy::primitives::Address;
 use tokio::sync::mpsc;
 
-use crate::PoolRegistry;
-use crate::PoolTokens;
-use crate::Quoter;
-use crate::get_token_addr_pair;
-use crate::quoter::ChainState;
-use crate::quoter::helpers::RevmProvider;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Mutex;
+
+use crate::{AddressPair, ChainState, PoolRegistry, Quoter, RevmProvider, get_token_addr_pair};
 
 pub struct Searcher {
     pub pool_registry: PoolRegistry,
@@ -17,7 +13,7 @@ pub struct Searcher {
 }
 
 impl Searcher {
-    pub fn new(pool_registry: PoolRegistry, provider: RevmProvider, state: ChainState) -> Self {
+    pub fn new(provider: RevmProvider, pool_registry: PoolRegistry, state: ChainState) -> Self {
         Self {
             pool_registry,
             quoter: Arc::new(Mutex::new(Quoter::new(provider, state))),
@@ -37,11 +33,11 @@ impl Searcher {
                 .clone()
                 .into_iter()
                 .filter(|(_, b)| b.len() > 2)
-                .collect::<Vec<(String, Vec<Address>)>>();
+                .collect::<Vec<(AddressPair, Vec<Address>)>>();
 
             for (pool_id, bucket) in pool_k_v {
                 interval.tick().await;
-                let (tx, mut rx) = mpsc::channel::<(Address, PoolTokens)>(50);
+                let (tx, mut rx) = mpsc::channel::<(Address, AddressPair)>(50);
 
                 let quoter = self.quoter.clone();
                 tokio::spawn(async move {

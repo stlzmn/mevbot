@@ -18,7 +18,7 @@ where
     N: Network,
     F: FeedFetcher,
 {
-    pub fn new(provider: Arc<P>, source: F, registry: PoolRegistry) -> Self {
+    pub fn new(provider: Arc<P>, registry: PoolRegistry, source: F) -> Self {
         Self {
             provider,
             source,
