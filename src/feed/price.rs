@@ -1,5 +1,4 @@
 use alloy::primitives::U256;
-
 pub trait PricePair: Sized {
     fn from_prices(price0: U256, price1: U256) -> Self;
     fn price0(&self) -> U256;

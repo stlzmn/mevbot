@@ -1,11 +1,9 @@
 use alloy::{
     network::Ethereum,
-    primitives::{Address, U32, aliases::U112},
     providers::{
         Identity, RootProvider,
         fillers::{BlobGasFiller, ChainIdFiller, FillProvider, GasFiller, JoinFill, NonceFiller},
     },
-    signers::k256::elliptic_curve::consts::U11,
 };
 
 use alloy::primitives::U256;
@@ -14,12 +12,6 @@ use revm::{
     primitives::ONE_ETHER,
 };
 use std::{ops::Div, sync::Arc};
-
-pub struct PoolReserves {
-    pub reserve0: U112,
-    pub reserve1: U11,
-    pub block_timestamp: U32,
-}
 
 pub struct Volumes(pub Vec<U256>);
 
