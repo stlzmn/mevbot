@@ -1,22 +1,54 @@
-use alloy::primitives::Address;
+use revm::primitives::{Address, U256};
 use tokio::sync::mpsc;
 
-use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::Mutex;
 
-use crate::{AddressPair, ChainState, Pool, PoolRegistry, Quota, Quoter, RevmProvider};
+use crate::{AddressPair, ChainState, Pool, PoolPrices, PoolRegistry, Quoter, RevmProvider};
+
+pub struct PoolQuota {
+    pool: Pool,
+    prices: PoolPrices,
+}
+
+pub struct MaybeOpportunity<'a>(pub &'a PoolQuota, pub &'a PoolQuota);
+
+impl<'a> MaybeOpportunity<'a> {
+    fn check(&self) -> Option<Opportunity<'a>> {
+        let pool0 = self.0;
+        let pool1 = self.1;
+
+        let mev = pool0
+            .prices
+            .zero_for_one
+            .abs_diff(pool1.prices.zero_for_one);
+
+        Some(Opportunity {
+            pool0: &pool0.pool,
+            pool1: &pool1.pool,
+            mev,
+        })
+    }
+}
+
+#[derive(Debug)]
+pub struct Opportunity<'a> {
+    pool0: &'a Pool,
+    pool1: &'a Pool,
+    mev: U256,
+}
 
 pub struct Searcher {
     pub pool_registry: PoolRegistry,
-    pub quoter: Arc<Mutex<Quoter>>,
+    // pub quoter_cache: Arc<Mutex<Quoter>>,
 }
 
 impl Searcher {
     pub fn new(provider: RevmProvider, pool_registry: PoolRegistry, state: ChainState) -> Self {
+        let _p = provider.clone();
+        let _s = state;
         Self {
             pool_registry,
-            quoter: Arc::new(Mutex::new(Quoter::new(provider, state))),
+            // quoter: Arc::new(Mutex::new(Quoter::new(provider, state))),
         }
     }
 
@@ -33,31 +65,41 @@ impl Searcher {
                 .filter(|(_, b)| b.len() > 1)
                 .collect::<Vec<_>>();
 
-            for (token_pair, bucket) in snapshot {
-                let (tx, mut rx) = mpsc::channel::<(Pool, Quota)>(50);
+            for (_token_pair, bucket) in snapshot {
+                let (tx, mut rx) = mpsc::channel::<PoolQuota>(50);
                 tokio::spawn(async move {
-                    let mut prices = Vec::new();
-                    while let Some(res) = rx.recv().await {
-                        prices.push(res);
+                    let mut bucket = vec![];
+                    while let Some(pool_quota) = rx.recv().await {
+                        bucket.push(pool_quota);
                     }
-                    tracing::info!("{}\t{:#?}", token_pair, prices);
+
+                    for p in bucket.windows(2) {
+                        if p.len() == 2 {
+                            let mopp = MaybeOpportunity(&p[0], &p[1]);
+                            if let Some(opportunity) = mopp.check() {
+                                tracing::info!(
+                                    "Got MEV opportinity between: {:#?} <-> {:#?} ~ [ {:#?} ]",
+                                    opportunity.pool0,
+                                    opportunity.pool1,
+                                    opportunity.mev
+                                );
+                            }
+                        }
+                    }
                 });
 
                 for pool_info in bucket {
-                    let tx = tx.clone();
-                    let quoter = self.quoter.clone();
-                    tokio::spawn(async move {
-                        if let Ok(quota) = quoter.lock().await.quote(
-                            pool_info.address,
-                            pool_info.token0.address,
-                            pool_info.token1.address,
-                            Default::default(),
-                        ) {
-                            let _ = tx.send((pool_info, quota)).await;
-                        } else {
-                            tracing::info!("Quota calc failed");
-                        }
-                    });
+                    if let Some(quoter) = Quoter::from_version(pool_info.swap_kind) {
+                        let tx = tx.clone();
+                        tokio::spawn(async move {
+                            let prices = quoter.price().await;
+                            let info_quota = PoolQuota {
+                                pool: pool_info,
+                                prices,
+                            };
+                            let _ = tx.send(info_quota).await;
+                        });
+                    }
                 }
             }
         }

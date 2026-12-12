@@ -1,58 +1,48 @@
-use revm::primitives::{Address, U256};
-
 use crate::{
-    CUSTOM_QUOTER_ADDR, ME, RevmProvider,
-    chain::{
-        helpers::{get_amount_out_calldata, revm_revert},
-        state::ChainState,
-    },
+    PoolPrices,
+    chain::swaps::{V2, V3, V4},
 };
 
-pub struct Quoter {
-    pub provider: RevmProvider,
-    pub state: ChainState,
+pub enum Quoter {
+    V2(V2),
+    V3(V3),
+    V4(V4),
 }
 
 impl Quoter {
-    pub fn new(provider: RevmProvider, state: ChainState) -> Self {
-        Self { provider, state }
+    pub async fn price(&self) -> PoolPrices {
+        match self {
+            Self::V2(q) => q.price().await,
+            Self::V3(q) => q.price().await,
+            Self::V4(q) => q.price().await,
+        }
+    }
+
+    pub fn from_version(version: u8) -> Option<Self> {
+        match version {
+            2 => Some(Self::V2(V2)),
+            3 => Some(Self::V3(V3)),
+            4 => Some(Self::V4(V4)),
+            _ => None,
+        }
     }
 }
 
-#[derive(Debug)]
-pub struct Quota {
-    token_in: Address,
-    token_out: Address,
-    amount: U256,
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-impl Quoter {
-    pub fn quote(
-        &mut self,
-        pool: Address,
-        token_in: Address,
-        token_out: Address,
-        volume: U256,
-    ) -> eyre::Result<Quota> {
-        let calldata = get_amount_out_calldata(pool, token_in, token_out, volume);
-        let response = revm_revert(ME, CUSTOM_QUOTER_ADDR, calldata, &mut self.state.db)?;
-        // let amount_out = decode_get_amount_out_response(response)?;
-        Ok(Quota {
-            token_in,
-            token_out,
-            amount: U256::from(9999),
-        })
-    }
-
-    pub fn quote_many(
-        &mut self,
-        pool: Address,
-        token_in: Address,
-        token_out: Address,
-        volumes: Vec<U256>,
-    ) -> impl Iterator<Item = eyre::Result<Quota>> {
-        volumes
-            .into_iter()
-            .map(move |vol| self.quote(pool, token_in, token_out, vol))
+    #[tokio::test]
+    async fn create_from_version_test() {
+        let versions = vec![2, 3, 4];
+        let quoters = versions
+            .iter()
+            .map(|v| Quoter::from_version(v.to_owned()).unwrap())
+            .collect::<Vec<Quoter>>();
+        for (quoter, version) in quoters.iter().zip(versions) {
+            let price = quoter.price().await;
+            assert_eq!(price.zero_for_one, version);
+            assert_eq!(price.one_for_zero, version);
+        }
     }
 }

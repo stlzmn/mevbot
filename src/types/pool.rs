@@ -8,6 +8,7 @@ pub struct Pool {
     pub address: Address,
     pub token0: TokenInfo,
     pub token1: TokenInfo,
+    pub swap_kind: u8,
 }
 
 pub struct PoolPrice {
@@ -24,4 +25,10 @@ impl From<PoolPrice> for f64 {
         let decimal_diff = (item.decimals_0 as i32) - (item.decimals_1 as i32);
         raw_price * 10_f64.powi(decimal_diff)
     }
+}
+
+#[derive(Debug)]
+pub struct PoolPrices {
+    pub zero_for_one: U256,
+    pub one_for_zero: U256,
 }

@@ -106,11 +106,14 @@ where
         },
     )?;
 
+    let swap_kind = 3;
+
     Ok(Pool {
         symbol,
         address,
         token0,
         token1,
+        swap_kind,
     })
 }
 

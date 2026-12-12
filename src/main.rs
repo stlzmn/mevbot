@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
-use alloy::node_bindings::Anvil;
-use alloy::providers::{Provider, ProviderBuilder, WsConnect};
+use alloy::providers::{ProviderBuilder, WsConnect};
 use mev_bot::gecko::GeckoFetcher;
 use mev_bot::{AppConfig, PoolIndexer, PoolRegistry, Searcher, init_chain_state};
 use tokio::task::JoinSet;
