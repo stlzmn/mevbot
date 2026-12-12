@@ -1,4 +1,4 @@
-use revm::primitives::{Address, U256};
+use revm::primitives::U256;
 use tokio::sync::mpsc;
 
 use std::time::Duration;
