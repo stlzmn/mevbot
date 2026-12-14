@@ -92,7 +92,7 @@ impl Searcher {
                     if let Some(quoter) = Quoter::from_version(pool_info.swap_kind) {
                         let tx = tx.clone();
                         tokio::spawn(async move {
-                            let prices = quoter.price().await;
+                            let prices = quoter.price(pool_info.address).await;
                             let info_quota = PoolQuota {
                                 pool: pool_info,
                                 prices,

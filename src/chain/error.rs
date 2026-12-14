@@ -1,3 +1,5 @@
+use revm::primitives::Address;
+
 #[derive(Debug, thiserror::Error)]
 pub enum ChainError {
     #[error("Failed to fetch onchain storage info")]
@@ -6,4 +8,6 @@ pub enum ChainError {
     PoolReservesFetch,
     #[error("Failed to fetch token address")]
     TokenAddressFetch,
+    #[error("Couldn't determine pool {addr} type ")]
+    PoolTypeCheck { addr: Address },
 }

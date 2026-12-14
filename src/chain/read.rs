@@ -1,6 +1,6 @@
 use crate::{
     AddressPair, ERC20, Pool, Slot0Storage, TokenInfo,
-    chain::{contracts::LiquidityPool, error::ChainError},
+    chain::{contracts::LiquidityPool, contracts::V2Pool, contracts::V3Pool, error::ChainError},
 };
 use alloy::{
     network::Network,
@@ -106,7 +106,7 @@ where
         },
     )?;
 
-    let swap_kind = 3;
+    let swap_kind = determine_pool_type(p.clone(), address).await.unwrap();
 
     Ok(Pool {
         symbol,
@@ -142,4 +142,22 @@ where
     )?;
 
     Ok(AddressPair(token0, token1))
+}
+
+pub async fn determine_pool_type<P: Provider<N>, N: Network>(
+    p: Arc<P>,
+    address: Address,
+) -> Result<u8, ChainError> {
+    let v2 = V2Pool::new(address, p.clone());
+
+    if v2.getReserves().call().await.is_ok() {
+        return Ok(2);
+    }
+
+    let v3 = V3Pool::new(address, p.clone());
+    if v3.fee().call().await.is_ok() && v3.tickSpacing().call().await.is_ok() {
+        return Ok(3);
+    }
+
+    Ok(4)
 }

@@ -37,3 +37,18 @@ sol! {
         function decimals() public view returns (uint8);
     }
 }
+
+sol! {
+    #[sol(rpc)]
+    contract V2Pool {
+        function getReserves() public view returns (uint112, uint112, uint32);
+    }
+}
+
+sol! {
+    #[sol(rpc)]
+    contract V3Pool {
+        function tickSpacing() public view returns (int24);
+        function fee() public view returns (uint24);
+    }
+}
