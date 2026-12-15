@@ -1,7 +1,8 @@
+use alloy::{network::Network, providers::Provider};
 use revm::primitives::U256;
 use tokio::sync::mpsc;
 
-use std::time::Duration;
+use std::{marker::PhantomData, sync::Arc, time::Duration};
 
 use crate::{AddressPair, ChainState, Pool, PoolPrices, PoolRegistry, Quoter, RevmProvider};
 
@@ -37,18 +38,23 @@ pub struct Opportunity<'a> {
     mev: U256,
 }
 
-pub struct Searcher {
+pub struct Searcher<P, N> {
     pub pool_registry: PoolRegistry,
-    // pub quoter_cache: Arc<Mutex<Quoter>>,
+    pub provider: Arc<P>,
+    pub _n: PhantomData<N>,
 }
 
-impl Searcher {
-    pub fn new(provider: RevmProvider, pool_registry: PoolRegistry, state: ChainState) -> Self {
-        let _p = provider.clone();
+impl<P, N> Searcher<P, N>
+where
+    P: Provider<N> + 'static,
+    N: Network,
+{
+    pub fn new(provider: Arc<P>, pool_registry: PoolRegistry, state: ChainState) -> Self {
         let _s = state;
         Self {
             pool_registry,
-            // quoter: Arc::new(Mutex::new(Quoter::new(provider, state))),
+            provider,
+            _n: PhantomData,
         }
     }
 
@@ -91,13 +97,15 @@ impl Searcher {
                 for pool_info in bucket {
                     if let Some(quoter) = Quoter::from_version(pool_info.swap_kind) {
                         let tx = tx.clone();
+                        let provider = self.provider.clone();
                         tokio::spawn(async move {
-                            let prices = quoter.price(pool_info.address).await;
-                            let info_quota = PoolQuota {
-                                pool: pool_info,
-                                prices,
-                            };
-                            let _ = tx.send(info_quota).await;
+                            if let Ok(prices) = quoter.price(provider, pool_info.address).await {
+                                let info_quota = PoolQuota {
+                                    pool: pool_info,
+                                    prices,
+                                };
+                                let _ = tx.send(info_quota).await;
+                            }
                         });
                     }
                 }

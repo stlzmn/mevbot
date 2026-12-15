@@ -16,16 +16,6 @@ async fn main() -> eyre::Result<()> {
     let provider = ProviderBuilder::new().connect_ws(ws).await?;
     let provider = Arc::new(provider);
 
-    // let fork_block = provider.get_block_number().await?;
-    // let anvil = Anvil::new()
-    //     .fork(config.rpc.ws_url)
-    //     .fork_block_number(fork_block)
-    //     .block_time(1u64)
-    //     .spawn();
-    //
-    // let anvil_provider = ProviderBuilder::new().connect_http(anvil.endpoint_url());
-    // let anvil_provider = Arc::new(anvil_provider);
-
     let pool_reg = PoolRegistry::default();
     let mut indexer = PoolIndexer::new(
         provider.clone(),
