@@ -4,19 +4,20 @@ use std::{marker::PhantomData, sync::Arc, time::Duration};
 use tokio::sync::Mutex;
 use tokio::sync::mpsc::{self, Receiver, Sender};
 
-use crate::{AddressPair, ChainState, Pool, PoolPrice, PoolRegistry, Quoter};
+use crate::{AddressPair, ChainState, Pool, PoolPrice, PoolRegistry, Quoter, estimate_fee};
 
 #[derive(Clone)]
 pub struct PoolQuota {
     pool: Pool,
     price: PoolPrice,
+    fee: U256,
 }
 
 #[derive(Clone)]
 pub struct MaybeOpportunity(pub PoolQuota, pub PoolQuota);
 
 impl MaybeOpportunity {
-    fn check(&self) -> Option<Opportunity> {
+    fn check(&self, fee: U256) -> Option<Opportunity> {
         let pool0 = self.0.clone();
         let pool1 = self.1.clone();
 
@@ -25,12 +26,13 @@ impl MaybeOpportunity {
             .price
             .0
             .unwrap_or(U256::ZERO)
-            .wrapping_div(pool1.price.0.unwrap_or(U256::ZERO));
+            .abs_diff(pool1.price.0.unwrap_or(U256::ZERO));
 
         Some(Opportunity {
             pool0: pool0.pool.clone(),
             pool1: pool1.pool.clone(),
             mev: value,
+            fee,
         })
     }
 }
@@ -40,6 +42,7 @@ pub struct Opportunity {
     pub pool0: Pool,
     pub pool1: Pool,
     pub mev: U256,
+    pub fee: U256,
 }
 
 pub struct Searcher<P, N> {
@@ -96,7 +99,7 @@ where
                     for p in bucket.windows(2) {
                         if p.len() == 2 {
                             let mopp = MaybeOpportunity(p[0].clone(), p[1].clone());
-                            if let Some(opportunity) = mopp.check()
+                            if let Some(opportunity) = mopp.check(p[0].fee)
                                 && let Err(e) = outbound.send(opportunity).await
                             {
                                 tracing::info!("Failed to send opportunity, {e}");
@@ -110,10 +113,14 @@ where
                         let tx = tx.clone();
                         let provider = self.provider.clone();
                         tokio::spawn(async move {
-                            if let Ok(price) = quoter.price(provider, pool_info.address).await {
+                            if let Ok(price) =
+                                quoter.price(provider.clone(), pool_info.address).await
+                            {
+                                let fee = estimate_fee(provider).await.unwrap_or(U256::ZERO);
                                 let info_quota = PoolQuota {
                                     pool: pool_info,
                                     price,
+                                    fee,
                                 };
                                 let _ = tx.send(info_quota).await;
                             }

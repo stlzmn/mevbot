@@ -9,10 +9,11 @@ use crate::Opportunity;
 pub async fn execute(opportunities: Arc<Mutex<Receiver<Opportunity>>>) {
     while let Some(opportunity) = opportunities.lock().await.recv().await {
         tracing::info!(
-            "{:?}\n{:?}\n{:?}",
-            opportunity.pool0,
-            opportunity.pool1,
+            "[ MEV ] = {:?}, fee_per_gas = {:?}",
+            // opportunity.pool0,
+            // opportunity.pool1,
             opportunity.mev,
+            opportunity.fee,
         );
     }
 }
