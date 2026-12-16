@@ -1,46 +1,52 @@
 use alloy::{network::Network, providers::Provider};
 use revm::primitives::U256;
-use tokio::sync::mpsc;
-
 use std::{marker::PhantomData, sync::Arc, time::Duration};
+use tokio::sync::Mutex;
+use tokio::sync::mpsc::{self, Receiver, Sender};
 
-use crate::{AddressPair, ChainState, Pool, PoolPrices, PoolRegistry, Quoter, RevmProvider};
+use crate::{AddressPair, ChainState, Pool, PoolPrice, PoolRegistry, Quoter};
 
+#[derive(Clone)]
 pub struct PoolQuota {
     pool: Pool,
-    prices: PoolPrices,
+    price: PoolPrice,
 }
 
-pub struct MaybeOpportunity<'a>(pub &'a PoolQuota, pub &'a PoolQuota);
+#[derive(Clone)]
+pub struct MaybeOpportunity(pub PoolQuota, pub PoolQuota);
 
-impl<'a> MaybeOpportunity<'a> {
-    fn check(&self) -> Option<Opportunity<'a>> {
-        let pool0 = self.0;
-        let pool1 = self.1;
+impl MaybeOpportunity {
+    fn check(&self) -> Option<Opportunity> {
+        let pool0 = self.0.clone();
+        let pool1 = self.1.clone();
 
-        let mev = pool0
-            .prices
-            .zero_for_one
-            .abs_diff(pool1.prices.zero_for_one);
+        // let mev = pool0.price.0.abs_diff(pool1.prices.zero_for_one);
+        let value = pool0
+            .price
+            .0
+            .unwrap_or(U256::ZERO)
+            .wrapping_div(pool1.price.0.unwrap_or(U256::ZERO));
 
         Some(Opportunity {
-            pool0: &pool0.pool,
-            pool1: &pool1.pool,
-            mev,
+            pool0: pool0.pool.clone(),
+            pool1: pool1.pool.clone(),
+            mev: value,
         })
     }
 }
 
 #[derive(Debug)]
-pub struct Opportunity<'a> {
-    pool0: &'a Pool,
-    pool1: &'a Pool,
-    mev: U256,
+pub struct Opportunity {
+    pub pool0: Pool,
+    pub pool1: Pool,
+    pub mev: U256,
 }
 
 pub struct Searcher<P, N> {
     pub pool_registry: PoolRegistry,
     pub provider: Arc<P>,
+    pub tx: Sender<Opportunity>,
+    pub rx: Arc<Mutex<Receiver<Opportunity>>>,
     pub _n: PhantomData<N>,
 }
 
@@ -50,12 +56,19 @@ where
     N: Network,
 {
     pub fn new(provider: Arc<P>, pool_registry: PoolRegistry, state: ChainState) -> Self {
+        let (tx, rx) = mpsc::channel(100);
         let _s = state;
         Self {
             pool_registry,
             provider,
+            tx,
+            rx: Arc::new(Mutex::new(rx)),
             _n: PhantomData,
         }
+    }
+
+    pub fn subscribe(&self) -> Arc<Mutex<Receiver<Opportunity>>> {
+        self.rx.clone()
     }
 
     pub async fn search(&self) {
@@ -73,6 +86,7 @@ where
 
             for (_token_pair, bucket) in snapshot {
                 let (tx, mut rx) = mpsc::channel::<PoolQuota>(50);
+                let outbound = self.tx.clone();
                 tokio::spawn(async move {
                     let mut bucket = vec![];
                     while let Some(pool_quota) = rx.recv().await {
@@ -81,14 +95,11 @@ where
 
                     for p in bucket.windows(2) {
                         if p.len() == 2 {
-                            let mopp = MaybeOpportunity(&p[0], &p[1]);
-                            if let Some(opportunity) = mopp.check() {
-                                tracing::info!(
-                                    "Got MEV opportinity between: {:#?} <-> {:#?} ~ [ {:#?} ]",
-                                    opportunity.pool0,
-                                    opportunity.pool1,
-                                    opportunity.mev
-                                );
+                            let mopp = MaybeOpportunity(p[0].clone(), p[1].clone());
+                            if let Some(opportunity) = mopp.check()
+                                && let Err(e) = outbound.send(opportunity).await
+                            {
+                                tracing::info!("Failed to send opportunity, {e}");
                             }
                         }
                     }
@@ -99,10 +110,10 @@ where
                         let tx = tx.clone();
                         let provider = self.provider.clone();
                         tokio::spawn(async move {
-                            if let Ok(prices) = quoter.price(provider, pool_info.address).await {
+                            if let Ok(price) = quoter.price(provider, pool_info.address).await {
                                 let info_quota = PoolQuota {
                                     pool: pool_info,
-                                    prices,
+                                    price,
                                 };
                                 let _ = tx.send(info_quota).await;
                             }

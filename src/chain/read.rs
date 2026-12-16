@@ -161,3 +161,12 @@ pub async fn determine_pool_type<P: Provider<N>, N: Network>(
 
     Ok(4)
 }
+
+pub async fn get_actual_fee<P: Provider<N>, N: Network>(p: Arc<P>) -> Result<U256, ChainError> {
+    let fee_estimated = p
+        .estimate_eip1559_fees()
+        .await
+        .map_err(|e| eyre::eyre!("Failed to estimate fee {e}"))?;
+
+    Ok(U256::from(fee_estimated.max_fee_per_gas))
+}

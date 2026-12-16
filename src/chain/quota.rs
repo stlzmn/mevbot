@@ -3,7 +3,7 @@ use revm::primitives::Address;
 use std::sync::Arc;
 
 use crate::{
-    ChainError, PoolPrices,
+    ChainError, PoolPrice,
     chain::swaps::{V2, V3, V4},
 };
 
@@ -18,11 +18,11 @@ impl Quoter {
         &self,
         p: Arc<P>,
         address: Address,
-    ) -> Result<PoolPrices, ChainError> {
+    ) -> Result<PoolPrice, ChainError> {
         match self {
             Self::V2(q) => q.price(p.clone(), address).await,
-            Self::V3(q) => q.price(address).await,
-            Self::V4(q) => q.price(address).await,
+            Self::V3(q) => q.price(p.clone(), address).await,
+            Self::V4(q) => q.price(p.clone(), address).await,
         }
     }
 

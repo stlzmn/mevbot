@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use alloy::providers::{ProviderBuilder, WsConnect};
 use mev_bot::gecko::GeckoFetcher;
-use mev_bot::{AppConfig, PoolIndexer, PoolRegistry, Searcher, init_chain_state};
+use mev_bot::{AppConfig, PoolIndexer, PoolRegistry, Searcher, execute, init_chain_state};
 use tokio::task::JoinSet;
 
 #[tokio::main]
@@ -28,6 +28,10 @@ async fn main() -> eyre::Result<()> {
     let mut tasks = JoinSet::new();
     tasks.spawn(async move {
         indexer.index().await;
+    });
+    let opp_stream = searcher.subscribe();
+    tasks.spawn(async move {
+        execute(opp_stream.clone()).await;
     });
     tasks.spawn(async move {
         searcher.search().await;

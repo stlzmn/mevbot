@@ -10,4 +10,6 @@ pub enum ChainError {
     TokenAddressFetch,
     #[error("Couldn't determine pool {addr} type ")]
     PoolTypeCheck { addr: Address },
+    #[error("Failed to estimate fee {0}")]
+    FeeEstimate(#[from] eyre::Report),
 }
